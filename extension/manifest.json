@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Everytab",
+  "version": "0.1.0",
+  "description": "Lets the Everytab Windows app list and switch to your open tabs. Everything stays on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA45SFVLRRszU6n4uPf8u2JenGd5Jk11NEopvSUjqe++/hrFMkn0tXVMaMjow0jqm1QEBjNPDApjd+2dcj1yjXsUd5FLvCBjGEFCsuFiqY6P7c5s+n6WX8kUpAz5+ubLyoBARw32++XO/uSNg0keuBLFIn/nSdFLlH4vLmAo1rI9iSBAEKfPFWmb7rSdqKeIwUddAlzfLZEVk4rXDpOvp8sCA76OIv4OHX+JFAHtcRc0aJKYl5bT4AEF6u1UtWSYwn6Y0LTt9K5eaGRMCzyrWp7Is/yiAJoCsFIkmH9C8pRk3PMI0VIHFxnxkXr63bE+TMdvIzkuHu7UMRTAVJ+TnVUwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabs", "nativeMessaging", "storage", "alarms"],
+  "incognito": "not_allowed",
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Everytab" }
+}

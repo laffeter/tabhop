@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 260px; margin: 14px; font: 13px system-ui, sans-serif; }
+  label { display: block; margin-bottom: 4px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+  p { margin: 10px 0 0; opacity: .75; }
+</style>
+<label for="name">Name for this Chrome profile</label>
+<input id="name" maxlength="30" placeholder="Work, Personal…" autofocus>
+<p id="status">Checking connection…</p>
+<script type="module" src="popup.js"></script>
