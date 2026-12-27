@@ -2,11 +2,18 @@
 # Tests everything, then puts a ready-to-copy app in dist/Everytab. Works on Linux, WSL and macOS.
 set -euo pipefail
 cd "$(dirname "$0")"
-node --test tests/extension.test.mjs
-dotnet test tests --nologo -v quiet
-dotnet build src/App -c Release --nologo -v quiet
+
+# These three do not depend on each other, so run them side by side.
+node --test tests/extension.test.mjs & extension=$!
+dotnet test tests --nologo -v quiet & core=$!
+dotnet build src/App -c Release --nologo -v quiet & app=$!
+failed=0
+wait $extension || failed=1
+wait $core || failed=1
+wait $app || failed=1
+[ $failed = 0 ] || { echo "Build failed"; exit 1; }
+
 rm -rf dist/Everytab
-mkdir -p dist/Everytab/extension
+mkdir -p dist/Everytab
 cp src/App/bin/Release/net48/Everytab.exe src/App/bin/Release/net48/Everytab.exe.config dist/Everytab/
-cp extension/manifest.json extension/*.js extension/popup.html dist/Everytab/extension/
 echo "Built dist/Everytab"
