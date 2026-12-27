@@ -2,7 +2,15 @@ using System.Collections.Generic;
 
 namespace Everytab.Core
 {
-    public enum ItemKind { Window, ChromeTab, ExplorerTab }
+    public enum ItemKind
+    {
+        Window,
+        /// <summary>A Chrome tab read from the window's own tab bar.</summary>
+        SeenTab,
+        /// <summary>A Chrome tab reported by the optional extension.</summary>
+        ChromeTab,
+        ExplorerTab,
+    }
 
     /// <summary>A top-level window, as the taskbar would show it.</summary>
     public sealed class WindowInfo
@@ -13,6 +21,22 @@ namespace Everytab.Core
         public string ProcessName = "";
         public string AppName = "";
         public string ExePath = "";
+        /// <summary>The ID Windows groups taskbar buttons by. Only filled in for Chrome.</summary>
+        public string TaskbarId = "";
+
+        public bool IsChrome => ProcessName.Equals("chrome", System.StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Installed web apps are Chrome windows too, but have no tabs and no such suffix.</summary>
+        public bool IsChromeBrowser => IsChrome && Title.EndsWith(" - Google Chrome", System.StringComparison.Ordinal);
+    }
+
+    /// <summary>One Chrome tab as it appears in a window's tab bar.</summary>
+    public sealed class SeenTab
+    {
+        public long WindowHandle;
+        public int Index;
+        public string Title = "";
+        public bool IsActive;
     }
 
     /// <summary>One File Explorer tab. TabHandle is 0 when Windows does not expose it.</summary>
@@ -43,6 +67,7 @@ namespace Everytab.Core
         public int ChromeTabId;
         public int ChromeWindowId;
         public ExplorerTab? Explorer;
+        public SeenTab? Seen;
     }
 
     /// <summary>A window with everything inside it. Plain windows hold a single item.</summary>
@@ -56,7 +81,7 @@ namespace Everytab.Core
         /// <summary>Groups with the same key belong on one card, e.g. all windows of a Chrome profile.</summary>
         public string CardKey = "";
 
-        /// <summary>A Chrome window whose tabs we cannot see, because no extension reported it.</summary>
+        /// <summary>A Chrome window whose tabs could not be read, so only its current tab is known.</summary>
         public bool TabsUnknown;
         public List<Item> Items = new List<Item>();
     }

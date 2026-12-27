@@ -10,6 +10,9 @@ namespace Everytab
     {
         [DataMember(Name = "hotkey")] public string Hotkey = "Alt+Q";
 
+        /// <summary>Also accept tabs from the optional Chrome extension, which knows addresses and tab groups.</summary>
+        [DataMember(Name = "useExtension", EmitDefaultValue = false)] public bool UseExtension = false;
+
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Everytab");
         public static string FilePath => Path.Combine(Folder, "settings.json");

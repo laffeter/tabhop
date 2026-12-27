@@ -58,7 +58,7 @@
       <DockPanel DockPanel.Dock="Bottom" Margin="18,8" LastChildFill="False">
         <TextBlock x:Name="Status" Foreground="{DynamicResource Dim}" FontSize="11" />
         <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Dim}" FontSize="11"
-                   Text="Arrows  move     Tab  next card     Enter  open     Ctrl+W  close     Esc  dismiss" />
+                   Text="Arrows  move     Tab  next card     Enter  open     Ctrl+W  close window     Esc  dismiss" />
       </DockPanel>
       <Border DockPanel.Dock="Bottom" Height="1" Background="{DynamicResource Line}" />
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="6">

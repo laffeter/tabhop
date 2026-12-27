@@ -22,7 +22,7 @@ public class CoreTests
     };
 
     static List<Group> Build(WindowInfo[] w, ChromeProfile[]? c = null, ExplorerTab[]? e = null) =>
-        Assembler.Build(w, c ?? new ChromeProfile[0], e ?? new ExplorerTab[0]);
+        Assembler.Build(w, c ?? new ChromeProfile[0], e ?? new ExplorerTab[0], new SeenTab[0]);
 
     [Fact]
     public void Chrome_window_without_extension_is_still_listed()

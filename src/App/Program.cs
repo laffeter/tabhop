@@ -47,15 +47,20 @@ namespace Everytab
 
             var settings = Settings.Load();
             var chrome = new ChromeHub();
-            chrome.Start();
-            var popup = new Popup(chrome, new ExplorerSource());
-            ChromeSetup.RefreshIfRegistered();
+            if (settings.UseExtension)
+            {
+                chrome.Start();
+                ChromeSetup.RefreshIfRegistered();
+            }
+            var reader = new ChromeTabReader();
+            var popup = new Popup(chrome, reader, new ExplorerSource());
             var showRequests = ThreadPool.RegisterWaitForSingleObject(show,
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
 
+            using (new ChromeWatcher(reader))
             using (var tray = new Forms.NotifyIcon { Icon = DrawIcon(), Text = "Everytab", Visible = true })
             {
-                tray.ContextMenuStrip = BuildMenu(app, popup);
+                tray.ContextMenuStrip = BuildMenu(app, popup, settings);
                 tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) popup.ShowNow(); };
 
                 var handle = new WindowInteropHelper(popup).EnsureHandle();
@@ -72,6 +77,7 @@ namespace Everytab
                     : "The shortcut " + settings.Hotkey + " is invalid or used by another app. Change it in Settings from this icon.",
                     registered ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
 
+                popup.LearnTabs();
                 app.Run();
                 showRequests.Unregister(null); // also keeps it alive until here
                 Native.UnregisterHotKey(handle, 1);
@@ -79,11 +85,11 @@ namespace Everytab
             }
         }
 
-        private static Forms.ContextMenuStrip BuildMenu(Application app, Popup popup)
+        private static Forms.ContextMenuStrip BuildMenu(Application app, Popup popup, Settings settings)
         {
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Search tabs", null, (s, e) => popup.ShowNow());
-            menu.Items.Add("Set up Chrome...", null, (s, e) => ChromeSetup.RunWizard());
+            if (settings.UseExtension) menu.Items.Add("Set up Chrome...", null, (s, e) => ChromeSetup.RunWizard());
             var startup = new Forms.ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = StartsWithWindows };
             startup.CheckedChanged += (s, e) => StartsWithWindows = startup.Checked;
             menu.Items.Add(startup);

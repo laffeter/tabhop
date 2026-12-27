@@ -15,28 +15,65 @@ public class CardTests
     };
 
     static Overview Build(IEnumerable<WindowInfo> w, ChromeProfile[] p, string query = "", TreeState? state = null) =>
-        CardBuilder.Build(Assembler.Build(w.ToList(), p, new ExplorerTab[0]), query, state ?? new TreeState());
+        CardBuilder.Build(Assembler.Build(w.ToList(), p, new ExplorerTab[0], new SeenTab[0]), query, state ?? new TreeState());
 
     static ChromeProfile Work(params ChromeWindow[] w) => new ChromeProfile { Id = "a", Label = "Work", Windows = w.ToList() };
 
+    static WindowInfo Chrome(long h, string title, string taskbarId = "Chrome") =>
+        new WindowInfo { Handle = h, Title = title + " - Google Chrome", ProcessName = "chrome", AppName = "Google Chrome", TaskbarId = taskbarId };
+
+    static IEnumerable<SeenTab> Seen(long h, int count) =>
+        Enumerable.Range(0, count).Select(i => new SeenTab { WindowHandle = h, Index = i, Title = "h" + h + "t" + i, IsActive = i == 0 });
+
+    static Overview BuildSeen(WindowInfo[] w, IEnumerable<SeenTab> seen, params ChromeProfile[] p) =>
+        CardBuilder.Build(Assembler.Build(w, p, new ExplorerTab[0], seen), "", new TreeState());
+
     [Fact]
-    public void Unconnected_chrome_says_so_and_offers_to_connect()
+    public void Tabs_read_from_the_tab_bar_get_a_card_per_profile()
     {
-        var card = Assert.Single(Build(new[] { Win(1, "Mail - Google Chrome", "chrome"), Win(2, "Docs - Google Chrome", "chrome") }, new ChromeProfile[0]).Cards);
-        Assert.Equal(CardKind.ChromeNotConnected, card.Kind);
-        Assert.Equal(new[] { RowKind.Item, RowKind.Item, RowKind.Connect }, card.Rows.Select(r => r.Kind));
-        Assert.Equal(new[] { false, false, true }, card.Rows.Select(r => r.IsLast));
+        var o = BuildSeen(
+            new[] { Chrome(1, "h1t0"), Chrome(2, "h2t0", "Chrome.UserData.Profile3"), Chrome(3, "h3t0") },
+            Seen(1, 2).Concat(Seen(2, 3)).Concat(Seen(3, 1)));
+        Assert.Equal(new[] { "Chrome", "Chrome, Profile 3" }, o.Cards.Select(c => c.Title));
+        Assert.Equal(new[] { "3 tabs", "3 tabs" }, o.Cards.Select(c => c.Subtitle));
+        Assert.Equal(2, o.Cards.Select(c => c.Color).Distinct().Count());
+        Assert.Equal(new[] { "Window 1  (2)", "h1t0", "h1t1", "Window 2  (1)", "h3t0" }, o.Cards[0].Rows.Select(r => r.Text));
+        Assert.Equal(6, o.TabCount);
     }
 
     [Fact]
-    public void Connected_profile_has_no_connect_row_and_an_unconnected_one_still_does()
+    public void Unreadable_chrome_window_shows_its_current_tab_and_says_so()
     {
-        var o = Build(new[] { Win(1, "w1t0 - Google Chrome", "chrome"), Win(2, "Docs - Google Chrome", "chrome") }, new[] { Work(Tabs(1, 3)) });
-        Assert.Equal(new[] { "Work", "Chrome" }, o.Cards.Select(c => c.Title));
-        Assert.Equal("Chrome, 3 tabs", o.Cards[0].Subtitle);
-        Assert.DoesNotContain(o.Cards[0].Rows, r => r.Kind == RowKind.Connect);
-        Assert.Contains(o.Cards[1].Rows, r => r.Kind == RowKind.Connect);
+        var card = Assert.Single(BuildSeen(new[] { Chrome(1, "Mail") }, new SeenTab[0]).Cards);
+        Assert.Equal("current tab only", card.Subtitle);
+        Assert.Equal("Mail", Assert.Single(card.Rows).Text);
+        Assert.Equal(ItemKind.Window, card.Rows[0].Item!.Kind);
+
+        var both = Assert.Single(BuildSeen(new[] { Chrome(1, "Mail"), Chrome(2, "h2t0") }, Seen(2, 2)).Cards);
+        Assert.Contains(both.Rows, r => r.Text == "Window 1  (current tab only)");
     }
+
+    [Fact]
+    public void The_extension_wins_where_it_is_installed()
+    {
+        var o = BuildSeen(new[] { Chrome(1, "w1t0"), Chrome(2, "h2t0") }, Seen(1, 3).Concat(Seen(2, 2)), Work(Tabs(1, 3)));
+        Assert.Equal(new[] { "Work", "Chrome" }, o.Cards.Select(c => c.Title));
+        Assert.Equal(new[] { 0, 1 }, o.Cards.Select(c => c.Color));
+        Assert.All(o.Cards[0].Rows, r => Assert.Equal(ItemKind.ChromeTab, r.Item!.Kind));
+    }
+
+    [Theory]
+    [InlineData("Inbox - Memory usage - 214 MB", "Inbox")]
+    [InlineData("Inbox - High memory usage - 1.2 GB", "Inbox")]
+    [InlineData("How memory usage works - Docs", "How memory usage works - Docs")]
+    public void Tab_names_lose_the_memory_note(string name, string expected) => Assert.Equal(expected, ChromeNames.CleanTitle(name));
+
+    [Theory]
+    [InlineData("Chrome.UserData.Profile3", "Profile 3")]
+    [InlineData("Chrome.UserData.Profile_12", "Profile 12")]
+    [InlineData("Chrome.UserData.Default", "")]
+    [InlineData("", "")]
+    public void Profile_comes_from_the_taskbar_id(string id, string expected) => Assert.Equal(expected, ChromeNames.ProfileName(id));
 
     [Fact]
     public void Several_windows_become_branches()

@@ -17,10 +17,12 @@ namespace Everytab
         private const double ColumnWidth = 340, RowHeight = 26;
 
         private readonly ChromeHub _chrome;
+        private readonly ChromeTabReader _reader;
         private readonly ExplorerSource _explorer;
         private readonly TreeState _tree = new TreeState();
         private List<WindowInfo> _windows = new List<WindowInfo>();
         private List<ExplorerTab> _explorerTabs = new List<ExplorerTab>();
+        private List<SeenTab> _seenTabs = new List<SeenTab>();
         private List<List<CardView>> _columns = new List<List<CardView>>();
         private int _columnCount = 3;
         private RowView? _selected;
@@ -28,10 +30,11 @@ namespace Everytab
         private bool _opening;
         private bool _light;
 
-        internal Popup(ChromeHub chrome, ExplorerSource explorer)
+        internal Popup(ChromeHub chrome, ChromeTabReader reader, ExplorerSource explorer)
         {
             InitializeComponent();
             _chrome = chrome;
+            _reader = reader;
             _explorer = explorer;
             _chrome.Changed += () => Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) Rebuild(); }));
             Query.TextChanged += (s, e) => { _userMoved = false; Rebuild(); };
@@ -58,7 +61,26 @@ namespace Everytab
             Show();
             Activate();
             Query.Focus();
+            // Show what we already know at once, then fill in the answers as they arrive.
             _ = RefreshExplorerAsync();
+            _ = RefreshChromeAsync();
+        }
+
+        /// <summary>Reads the open Chrome windows once at startup, in case they are minimized later.</summary>
+        public void LearnTabs()
+        {
+            _windows = WindowSource.List();
+            _ = RefreshChromeAsync();
+        }
+
+        private async Task RefreshChromeAsync()
+        {
+            try
+            {
+                _seenTabs = await _reader.ListAsync(_windows);
+                if (IsVisible) Rebuild();
+            }
+            catch (Exception e) { Log.Write("Chrome tabs: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8")); }
         }
 
         private async Task RefreshExplorerAsync()
@@ -72,7 +94,7 @@ namespace Everytab
         }
 
         private Overview BuildOverview() =>
-            CardBuilder.Build(Assembler.Build(_windows, _chrome.Profiles, _explorerTabs), Query.Text, _tree);
+            CardBuilder.Build(Assembler.Build(_windows, _chrome.Profiles, _explorerTabs, _seenTabs), Query.Text, _tree);
 
         private void Rebuild()
         {
@@ -89,11 +111,8 @@ namespace Everytab
                 ?? rows.FirstOrDefault());
 
             Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            int profiles = _chrome.Profiles.Count;
             Status.Text = overview.Cards.Count == 0 ? "Nothing matches"
-                : overview.WindowCount + " windows, " + overview.TabCount + " tabs, "
-                + (profiles == 0 ? "Chrome not connected"
-                    : profiles + (profiles == 1 ? " Chrome profile connected" : " Chrome profiles connected"));
+                : overview.WindowCount + " windows, " + overview.TabCount + " tabs";
         }
 
         private IEnumerable<RowView> AllRows() => _columns.SelectMany(RowsIn);
@@ -178,7 +197,6 @@ namespace Everytab
                     _tree.ShowAll.Add(row.Tree.Key);
                     Rebuild();
                     break;
-                case RowKind.Connect: Hide(); ChromeSetup.RunWizard(); break;
             }
         }
 
@@ -246,10 +264,11 @@ namespace Everytab
                         Native.BringForward(window);
                         break;
                     case ItemKind.ExplorerTab:
-                        var switching = _explorer.ActivateAsync(item.Explorer!);
-                        // Explorer may hang; never leave the pop-up stuck on screen because of it.
-                        if (await Task.WhenAny(switching, Task.Delay(2000)) != switching || !await switching)
-                            Log.Write("Explorer tab could not be confirmed");
+                        await ConfirmAsync(_explorer.ActivateAsync(item.Explorer!), "Explorer");
+                        break;
+                    case ItemKind.SeenTab:
+                        Native.BringForward(window);
+                        await ConfirmAsync(_reader.ActivateAsync(item.Seen!), "Chrome");
                         break;
                     case ItemKind.ChromeTab:
                         Native.AllowSetForegroundWindow(-1);
@@ -266,6 +285,13 @@ namespace Everytab
                 Hide();
                 _opening = false;
             }
+        }
+
+        /// <summary>The other app may hang; never leave the pop-up stuck on screen because of it.</summary>
+        private static async Task ConfirmAsync(Task<bool> switching, string app)
+        {
+            if (await Task.WhenAny(switching, Task.Delay(2000)) != switching || !await switching)
+                Log.Write(app + " tab could not be confirmed");
         }
 
         private async Task WaitForOtherForeground()
@@ -288,7 +314,7 @@ namespace Everytab
                 _windows = WindowSource.List();
                 if (IsVisible) Rebuild();
             }
-            else Status.Text = "Closing Explorer tabs is not supported yet";
+            else Status.Text = "Closing single tabs is not supported yet, only windows";
         }
 
         /// <summary>Sizes the pop-up to its content and centres it on the monitor with the mouse.</summary>

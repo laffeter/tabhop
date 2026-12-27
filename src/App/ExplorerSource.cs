@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -11,36 +10,17 @@ using Everytab.Core;
 namespace Everytab
 {
     /// <summary>
-    /// File Explorer tabs. Everything runs on one background thread, because Explorer can be
-    /// slow to answer (for example on a disconnected network drive) and must not freeze the UI.
+    /// File Explorer tabs. Explorer can be slow to answer, for example on a disconnected
+    /// network drive, so everything here runs on a background thread.
     /// </summary>
     internal sealed class ExplorerSource
     {
-        private readonly BlockingCollection<Action> _work = new BlockingCollection<Action>();
+        private readonly Worker _worker = new Worker("Explorer");
 
-        public ExplorerSource()
-        {
-            var thread = new Thread(() => { foreach (var job in _work.GetConsumingEnumerable()) job(); })
-            { IsBackground = true, Name = "Explorer" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-        }
-
-        public Task<List<ExplorerTab>> ListAsync() => Run(List);
+        public Task<List<ExplorerTab>> ListAsync() => _worker.Run(List);
 
         /// <summary>True only when the requested tab is confirmed to be the visible one.</summary>
-        public Task<bool> ActivateAsync(ExplorerTab tab) => Run(() => Activate(tab));
-
-        private Task<T> Run<T>(Func<T> job)
-        {
-            var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _work.Add(() =>
-            {
-                try { done.SetResult(job()); }
-                catch (Exception e) { done.SetException(e); }
-            });
-            return done.Task;
-        }
+        public Task<bool> ActivateAsync(ExplorerTab tab) => _worker.Run(() => Activate(tab));
 
         private static List<ExplorerTab> List()
         {

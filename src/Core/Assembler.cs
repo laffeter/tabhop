@@ -20,9 +20,14 @@ namespace Everytab.Core
     {
         /// <param name="windows">Most recently used first.</param>
         public static List<Group> Build(
-            IList<WindowInfo> windows, IEnumerable<ChromeProfile> profiles, IEnumerable<ExplorerTab> explorerTabs)
+            IList<WindowInfo> windows, IEnumerable<ChromeProfile> profiles, IEnumerable<ExplorerTab> explorerTabs,
+            IEnumerable<SeenTab> seenTabs)
         {
             var chrome = Flatten(profiles);
+            var seen = seenTabs.ToLookup(t => t.WindowHandle);
+            int reported = chrome.Select(c => c.Profile.Id).Distinct().Count();
+            var taskbarIds = windows.Where(w => w.IsChromeBrowser).Select(w => w.TaskbarId)
+                .Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
             var matched = MatchChrome(windows, chrome);
             var explorer = explorerTabs.ToLookup(t => t.WindowHandle);
             var groups = new List<Group>();
@@ -31,6 +36,8 @@ namespace Everytab.Core
             {
                 if (matched.TryGetValue(window.Handle, out var chromeWindow))
                     groups.Add(ChromeGroup(chromeWindow, window));
+                else if (window.IsChromeBrowser)
+                    groups.Add(SeenGroup(window, seen[window.Handle], reported + taskbarIds.IndexOf(window.TaskbarId)));
                 else if (explorer[window.Handle].Any())
                     groups.Add(ExplorerGroup(window, explorer[window.Handle]));
                 else
@@ -88,7 +95,7 @@ namespace Everytab.Core
         {
             var pairs =
                 from w in windows
-                where IsChrome(w)
+                where w.IsChrome
                 from c in chrome
                 where c.ActiveTitle.Length > 0
                     && (w.Title == c.ActiveTitle || w.Title.StartsWith(c.ActiveTitle + " - ", StringComparison.Ordinal))
@@ -106,8 +113,42 @@ namespace Everytab.Core
             return result;
         }
 
-        private static bool IsChrome(WindowInfo w) =>
-            w.ProcessName.Equals("chrome", StringComparison.OrdinalIgnoreCase);
+        /// <summary>A Chrome window without the extension: use the tabs read from its tab bar.</summary>
+        private static Group SeenGroup(WindowInfo window, IEnumerable<SeenTab> tabs, int color)
+        {
+            var profile = ChromeNames.ProfileName(window.TaskbarId);
+            var group = new Group
+            {
+                Title = profile.Length > 0 ? "Chrome, " + profile : "Chrome",
+                CardKey = "chrome:window:" + window.TaskbarId,
+                BadgeColor = color,
+                ExePath = window.ExePath,
+            };
+            foreach (var tab in tabs)
+            {
+                group.Items.Add(new Item
+                {
+                    Id = "seen:" + window.Handle + ":" + tab.Index,
+                    Kind = ItemKind.SeenTab,
+                    Title = tab.Title,
+                    AppName = group.Title,
+                    BadgeColor = color,
+                    ExePath = window.ExePath,
+                    IsActive = tab.IsActive,
+                    WindowHandle = window.Handle,
+                    Seen = tab,
+                });
+            }
+            if (group.Items.Count == 0)
+            {
+                var plain = PlainGroup(window).Items[0];
+                plain.Title = window.Title.Substring(0, window.Title.Length - " - Google Chrome".Length);
+                plain.Detail = "";
+                group.Items.Add(plain);
+                group.TabsUnknown = true;
+            }
+            return group;
+        }
 
         private static Group ChromeGroup(ProfileWindow source, WindowInfo? window)
         {
@@ -172,8 +213,6 @@ namespace Everytab.Core
                 Title = window.AppName,
                 CardKey = window.ClassName == "CabinetWClass" ? "explorer" : "app:" + window.AppName,
                 ExePath = window.ExePath,
-                // Installed web apps are Chrome windows too, but have no tabs and no such suffix.
-                TabsUnknown = IsChrome(window) && window.Title.EndsWith(" - Google Chrome", StringComparison.Ordinal),
             };
             group.Items.Add(new Item
             {

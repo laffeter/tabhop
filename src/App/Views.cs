@@ -99,7 +99,7 @@ namespace Everytab
         public bool IsQuiet => Tree.Kind != RowKind.Item;
         public FontWeight Weight => Tree.Item != null && Tree.Item.Kind == ItemKind.ChromeTab && Tree.Item.IsActive
             ? FontWeights.SemiBold : FontWeights.Normal;
-        public string? Tip => Tree.Item == null ? null : Tree.Item.Title + Environment.NewLine + Tree.Item.Detail;
+        public string? Tip => Tree.Item == null ? null : (Tree.Item.Title + Environment.NewLine + Tree.Item.Detail).Trim();
         public bool CanSelect => Tree.Kind != RowKind.Window;
         public string Identity => Tree.Kind + "|" + Tree.Key;
 

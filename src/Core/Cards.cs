@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Everytab.Core
 {
-    public enum CardKind { ChromeProfile, ChromeNotConnected, Explorer, App, OtherApps }
+    public enum CardKind { ChromeProfile, Explorer, App, OtherApps }
 
     public enum RowKind
     {
@@ -13,8 +13,6 @@ namespace Everytab.Core
         Window,
         /// <summary>Stands in for rows left out to keep the card short.</summary>
         More,
-        /// <summary>Offers to connect Chrome so its tabs can be listed.</summary>
-        Connect,
     }
 
     public sealed class TreeRow
@@ -62,6 +60,7 @@ namespace Everytab.Core
     {
         public const int RowLimit = 14;
         private const int SearchRowLimit = 40;
+        private const string OnlyCurrent = "current tab only";
 
         /// <param name="groups">Most recently used window first.</param>
         public static Overview Build(IList<Group> groups, string query, TreeState state)
@@ -89,7 +88,7 @@ namespace Everytab.Core
             }
 
             var others = new List<Group>();
-            foreach (var same in groups.GroupBy(g => g.TabsUnknown ? "chrome-not-connected" : g.CardKey))
+            foreach (var same in groups.GroupBy(g => g.CardKey))
             {
                 var kind = KindOf(same.First());
                 if (kind == CardKind.App && same.Count() == 1) others.Add(same.First());
@@ -120,8 +119,7 @@ namespace Everytab.Core
         }
 
         private static CardKind KindOf(Group group) =>
-            group.TabsUnknown ? CardKind.ChromeNotConnected
-            : group.CardKey.StartsWith("chrome:", StringComparison.Ordinal) ? CardKind.ChromeProfile
+            group.CardKey.StartsWith("chrome:", StringComparison.Ordinal) ? CardKind.ChromeProfile
             : group.CardKey == "explorer" ? CardKind.Explorer
             : CardKind.App;
 
@@ -140,7 +138,7 @@ namespace Everytab.Core
                 Color = first.BadgeColor,
                 ExePath = kind == CardKind.OtherApps ? "" : first.ExePath,
             };
-            if (kind == CardKind.ChromeNotConnected) card.Title = "Chrome";
+            if (groups.Count == 1 && first.TabsUnknown) card.Subtitle = OnlyCurrent;
             if (!searching && state.Collapsed.Contains(key)) return card;
 
             int limit = searching ? SearchRowLimit : RowLimit;
@@ -153,7 +151,7 @@ namespace Everytab.Core
                     number++;
                     var windowKey = key + "/" + WindowOrder(group);
                     bool last = number == groups.Count;
-                    card.Rows.Add(new TreeRow { Kind = RowKind.Window, Key = windowKey, Text = "Window " + number + "  (" + group.Items.Count + ")", IsLast = last });
+                    card.Rows.Add(new TreeRow { Kind = RowKind.Window, Key = windowKey, Text = "Window " + number + "  (" + (group.TabsUnknown ? OnlyCurrent : group.Items.Count.ToString()) + ")", IsLast = last });
                     if (!searching && state.Collapsed.Contains(windowKey)) continue;
                     AddItems(card.Rows, group.Items, windowKey, 2, !last, perWindow, state);
                 }
@@ -163,11 +161,6 @@ namespace Everytab.Core
                 AddItems(card.Rows, groups.SelectMany(g => g.Items).ToList(), key, 1, false, limit, state);
             }
 
-            if (kind == CardKind.ChromeNotConnected)
-            {
-                card.Rows[card.Rows.Count - 1].IsLast = false;
-                card.Rows.Add(new TreeRow { Kind = RowKind.Connect, Key = key + "/connect", Text = "Connect Chrome to see all tabs…", IsLast = true });
-            }
             return card;
         }
 
@@ -176,7 +169,7 @@ namespace Everytab.Core
             var shown = items;
             // Hiding only a row or two would not save any space.
             if (items.Count > limit + 2 && !state.ShowAll.Contains(key))
-                shown = items.Where((item, i) => i < limit || item.IsActive && item.Kind == ItemKind.ChromeTab).ToList();
+                shown = items.Where((item, i) => i < limit || item.IsActive && item.Kind != ItemKind.Window).ToList();
             foreach (var item in shown)
                 rows.Add(new TreeRow { Kind = RowKind.Item, Key = item.Id, Text = item.Title, Item = item, Depth = depth, ParentContinues = parentContinues });
             if (shown.Count < items.Count)
