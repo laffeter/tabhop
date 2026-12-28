@@ -127,14 +127,6 @@ Copy both to a folder on Windows and start `Tabhop.exe`.
 dotnet test tests
 ```
 
-**Project layout**
-
-| Path | Contents |
-| --- | --- |
-| `src/Core` | Grouping, search, sorting and layout; no Windows code |
-| `src/App` | The Windows app (WPF, .NET Framework 4.8): pop-up, tray icon, and the readers for Chrome and File Explorer |
-| `tests` | Unit tests for `src/Core` |
-
 Every push and pull request is built and tested by [GitHub Actions](.github/workflows/build.yml).
 
 ## Contributing
