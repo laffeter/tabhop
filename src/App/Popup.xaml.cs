@@ -19,7 +19,6 @@ namespace Everytab
 
         private readonly ChromeTabReader _reader;
         private readonly ExplorerSource _explorer;
-        private readonly SiteFinder _sites = new SiteFinder();
         private readonly TreeState _tree = new TreeState();
         private List<WindowInfo> _windows = new List<WindowInfo>();
         private List<ExplorerTab> _explorerTabs = new List<ExplorerTab>();
@@ -32,12 +31,11 @@ namespace Everytab
         private bool _opening;
         private bool _light;
 
-        internal Popup(ChromeTabReader reader, ExplorerSource explorer, bool searchBySite)
+        internal Popup(ChromeTabReader reader, ExplorerSource explorer)
         {
             InitializeComponent();
             _reader = reader;
             _explorer = explorer;
-            _sites.Enabled = searchBySite;
             Query.TextChanged += (s, e) => { _userMoved = false; if (IsVisible) Rebuild(); };
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => { if (!_opening) Hide(); };
@@ -82,26 +80,12 @@ namespace Everytab
             _ = RefreshChromeAsync();
         }
 
-        public void SearchBySite(bool enabled)
-        {
-            _sites.Enabled = enabled;
-            LearnTabs();
-        }
-
         private async Task RefreshChromeAsync()
         {
             try
             {
-                var windows = _windows;
-                var tabs = await _reader.ListAsync(windows);
-                _sites.Apply(tabs, windows);
-                _chromeTabs = tabs;
+                _chromeTabs = await _reader.ListAsync(_windows);
                 Rebuild(); // also when hidden: the next opening then has less to do
-                if (await _sites.LookUpAsync(tabs, windows))
-                {
-                    _sites.Apply(tabs, windows);
-                    Rebuild();
-                }
                 await Task.Run(new Action(ChromeProfiles.Refresh));
             }
             catch (Exception e) { Log.Write("Chrome tabs: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8")); }

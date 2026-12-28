@@ -20,7 +20,20 @@ namespace Everytab
 
         private readonly Worker _worker = new Worker("Chrome tabs");
         private readonly Dictionary<long, List<SeenTab>> _remembered = new Dictionary<long, List<SeenTab>>(); // worker thread only
+        private readonly Dictionary<long, Toolbar> _toolbars = new Dictionary<long, Toolbar>(); // worker thread only
+        private readonly SiteStore _sites;
+        private DateTime _saved = DateTime.UtcNow;
         private int _pending;
+
+        public ChromeTabReader(SiteStore sites) => _sites = sites;
+
+        /// <summary>The parts of a window's toolbar that tell which site is open, and whether we may remember it.</summary>
+        private sealed class Toolbar
+        {
+            public AutomationElement? Address, Profile;
+            /// <summary>Known to belong to one of the user's profiles, so not incognito. Never changes for a window.</summary>
+            public bool Trusted;
+        }
 
         public Task<List<SeenTab>> ListAsync(IEnumerable<WindowInfo> windows)
         {
@@ -29,12 +42,18 @@ namespace Everytab
             {
                 var clock = Stopwatch.StartNew();
                 int fresh = handles.Count(Read);
-                foreach (var closed in _remembered.Keys.Where(h => !Native.IsWindow(new IntPtr(h))).ToList())
+                foreach (var closed in _remembered.Keys.Concat(_toolbars.Keys).Where(h => !Native.IsWindow(new IntPtr(h))).ToList())
+                {
                     _remembered.Remove(closed);
+                    _toolbars.Remove(closed);
+                }
                 var result = handles.Where(_remembered.ContainsKey).SelectMany(h => _remembered[h]).ToList();
+                foreach (var tab in result) tab.Site = _sites.Find(tab.Title);
                 int known = handles.Count(_remembered.ContainsKey);
                 Log.Write("Chrome windows: " + handles.Count + ", read: " + fresh + ", from memory: " + (known - fresh)
-                    + ", tabs: " + result.Count + ", " + clock.ElapsedMilliseconds + " ms");
+                    + ", tabs: " + result.Count + ", " + clock.ElapsedMilliseconds + " ms"
+                    + (_sites.Enabled ? ", sites known: " + result.Count(t => t.Site.Length > 0) + ", windows trusted: " + _toolbars.Values.Count(t => t.Trusted) : ""));
+                SaveNowAndThen();
                 return result;
             });
         }
@@ -47,7 +66,9 @@ namespace Everytab
             _worker.Run(() =>
             {
                 Interlocked.Exchange(ref _pending, 0);
-                return Read(window.ToInt64());
+                bool read = Read(window.ToInt64());
+                SaveNowAndThen();
+                return read;
             });
         }
 
@@ -95,13 +116,58 @@ namespace Everytab
                     Title = ChromeNames.CleanTitle(t.Cached.Name),
                     IsActive = IsSelected(t),
                 }).ToList();
-                return true;
             }
-            catch (Exception e) when (e is ElementNotAvailableException || e is InvalidOperationException
-                || e is System.Runtime.InteropServices.COMException || e is TimeoutException)
+            catch (Exception e) when (IsExpected(e)) { return false; }
+
+            if (_sites.Enabled)
             {
-                return false;
+                try { LearnSite(window); }
+                catch (Exception e) when (IsExpected(e)) { _toolbars.Remove(window); } // look for it afresh next time
             }
+            return true;
+        }
+
+        /// <summary>What happens when a window closes or changes while we look at it.</summary>
+        private static bool IsExpected(Exception e) => e is ElementNotAvailableException || e is InvalidOperationException
+            || e is System.Runtime.InteropServices.COMException || e is TimeoutException;
+
+        /// <summary>Notes which site the tab in front is on. Only the site is kept, not the full address.</summary>
+        private void LearnSite(long window)
+        {
+            var handle = new IntPtr(window);
+            var before = Native.Title(handle);
+            if (!before.EndsWith(WindowInfo.ChromeSuffix, StringComparison.Ordinal)) return;
+
+            if (!_toolbars.TryGetValue(window, out var toolbar)) _toolbars[window] = toolbar = FindToolbar(handle);
+            if (toolbar.Address == null || toolbar.Profile == null)
+            {
+                _toolbars.Remove(window);
+                return;
+            }
+            var details = Details();
+            if (!toolbar.Trusted)
+            {
+                var button = toolbar.Profile.GetUpdatedCache(details).Cached;
+                toolbar.Trusted = ChromeNames.NamesProfile(button.Name + " " + button.HelpText, ChromeProfiles.All);
+                if (!toolbar.Trusted) return; // incognito, guest, or not sure
+            }
+            var address = toolbar.Address.GetUpdatedCache(details);
+            if (address.Cached.HasKeyboardFocus) return; // someone may be typing in it
+            var site = Sites.FromAddressBar(address.GetCachedPropertyValue(ValuePattern.ValueProperty) as string ?? "");
+            if (Native.Title(handle) != before) return; // went to another tab or page in the meantime
+
+            var title = before.Substring(0, before.Length - WindowInfo.ChromeSuffix.Length);
+            _sites.Learn(title, site);
+            // The tab bar can add a note to the title, such as that the tab is playing sound.
+            var tab = _remembered[window].FirstOrDefault(t => t.IsActive);
+            if (tab != null && tab.Title != title && tab.Title.StartsWith(title, StringComparison.Ordinal)) _sites.Learn(tab.Title, site);
+        }
+
+        private void SaveNowAndThen()
+        {
+            if (DateTime.UtcNow - _saved < TimeSpan.FromMinutes(1)) return;
+            _saved = DateTime.UtcNow;
+            _sites.Save();
         }
 
         private static bool IsSelected(AutomationElement tab) =>
@@ -116,6 +182,10 @@ namespace Everytab
             var request = new CacheRequest();
             request.Add(AutomationElement.ControlTypeProperty);
             request.Add(AutomationElement.NameProperty);
+            request.Add(AutomationElement.ClassNameProperty);
+            request.Add(AutomationElement.HelpTextProperty);
+            request.Add(AutomationElement.HasKeyboardFocusProperty);
+            request.Add(ValuePattern.ValueProperty);
             request.Add(SelectionItemPattern.IsSelectedProperty);
             return request;
         }
@@ -123,29 +193,54 @@ namespace Everytab
         /// <summary>The tabs with their details as they are at this moment.</summary>
         private static List<AutomationElement> FindTabs(IntPtr window)
         {
-            using (Details().Activate()) return SearchTabs(window);
+            var isTab = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem);
+            var tabs = new List<AutomationElement>();
+            Walk(window, element =>
+            {
+                if (element.Cached.ControlType != ControlType.Tab) return Next.LookInside;
+                tabs = element.FindAll(TreeScope.Descendants, isTab).Cast<AutomationElement>().ToList();
+                return tabs.Count > 0 ? Next.Stop : Next.LookInside;
+            });
+            return tabs;
         }
 
-        private static List<AutomationElement> SearchTabs(IntPtr window)
+        private static Toolbar FindToolbar(IntPtr window)
         {
-            var isTab = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem);
-            var queue = new Queue<AutomationElement>();
-            queue.Enqueue(AutomationElement.FromHandle(window));
-            for (int seen = 0; queue.Count > 0 && seen < MaxElements; seen++)
+            var found = new Toolbar();
+            Walk(window, element =>
             {
-                foreach (AutomationElement child in queue.Dequeue().FindAll(TreeScope.Children, Condition.TrueCondition))
+                // Chrome's own names for these controls; unlike their labels, the same in every language.
+                switch (element.Cached.ClassName)
                 {
-                    var type = child.Cached.ControlType;
-                    if (type == ControlType.Document) continue; // the web page: large, and none of our business
-                    if (type == ControlType.Tab)
+                    case "OmniboxViewViews": found.Address = element; break;
+                    case "AvatarToolbarButton": found.Profile = element; break;
+                    default: return element.Cached.ControlType == ControlType.Tab ? Next.Skip : Next.LookInside;
+                }
+                return found.Address != null && found.Profile != null ? Next.Stop : Next.Skip;
+            });
+            return found;
+        }
+
+        private enum Next { LookInside, Skip, Stop }
+
+        /// <summary>Visits a window's controls level by level, leaving out the web page.</summary>
+        private static void Walk(IntPtr window, Func<AutomationElement, Next> visit)
+        {
+            using (Details().Activate())
+            {
+                var queue = new Queue<AutomationElement>();
+                queue.Enqueue(AutomationElement.FromHandle(window));
+                for (int seen = 0; queue.Count > 0 && seen < MaxElements; seen++)
+                {
+                    foreach (AutomationElement child in queue.Dequeue().FindAll(TreeScope.Children, Condition.TrueCondition))
                     {
-                        var tabs = child.FindAll(TreeScope.Descendants, isTab);
-                        if (tabs.Count > 0) return tabs.Cast<AutomationElement>().ToList();
+                        if (child.Cached.ControlType == ControlType.Document) continue; // large, and none of our business
+                        var next = visit(child);
+                        if (next == Next.Stop) return;
+                        if (next == Next.LookInside) queue.Enqueue(child);
                     }
-                    queue.Enqueue(child);
                 }
             }
-            return new List<AutomationElement>();
         }
     }
 }

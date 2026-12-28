@@ -32,13 +32,15 @@ There is nothing to set up in Chrome.
 Everything stays on your computer: no network requests, no telemetry. Tab titles are kept in memory only.
 Web pages themselves are never read. Profile names come from Chrome's local settings file.
 
-**Search Chrome tabs by site** in the tray menu is off by default. It lets "github" find a tab whose title does not
-mention GitHub, by looking up the titles of open tabs in Chrome's history. The history file is copied, searched and the
-copy deleted at once. Only the sites of open tabs are kept, in memory.
+**Remember sites of visited tabs** (in the tray menu, on by default) lets "github" find a tab whose title does not
+mention GitHub. While you are on a Chrome tab, Everytab reads the site from the address bar and saves the site only, not
+the full address. The tab's title is saved as a hash: it cannot be read back, although someone with the file could check
+a guess. Sites not seen for 30 days are removed. Incognito and guest windows are never remembered. Turning the option off
+deletes the file.
 
 ## What it changes on Windows
 
-- `%LOCALAPPDATA%\Everytab`: settings and a log (never tab titles or addresses)
+- `%LOCALAPPDATA%\Everytab`: settings, remembered sites (see above) and a log (never titles or addresses)
 - "Start with Windows" adds an `Everytab` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 
 Delete those and the app folder to uninstall.
@@ -48,7 +50,7 @@ Delete those and the app folder to uninstall.
 - Windows on other virtual desktops are not listed.
 - A Chrome window that was already minimized when Everytab started shows only its current tab until you open it once.
 - Chrome tab groups are not shown as groups yet.
-- Search by site misses tabs whose title changed since the visit, incognito tabs, and visits older than Chrome's history.
+- Search by site only finds tabs you have visited while Everytab was running, and whose title has not changed since.
 - Single tabs cannot be closed from the pop-up yet.
 
 ## How it works

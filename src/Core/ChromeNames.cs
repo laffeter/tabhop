@@ -7,6 +7,13 @@ using System.Text.RegularExpressions;
 
 namespace Everytab.Core
 {
+    public sealed class ChromeProfile
+    {
+        public string Name = "";
+        /// <summary>First name on the profile's Google account, which Chrome shows on the profile button.</summary>
+        public string GivenName = "";
+    }
+
     /// <summary>Makes sense of the names Chrome gives its tabs, windows and profiles.</summary>
     public static class ChromeNames
     {
@@ -38,12 +45,22 @@ namespace Everytab.Core
         }
 
         /// <summary>
-        /// Reads folder and display name of each profile from Chrome's "Local State" file. The file
+        /// Whether the text on Chrome's profile button names one of the user's profiles. It does in a
+        /// normal window. In incognito and guest windows, which otherwise look the same from outside,
+        /// it does not. Unknown texts count as "no", so a change in Chrome cannot make us learn too much.
+        /// </summary>
+        public static bool NamesProfile(string buttonText, IEnumerable<ChromeProfile> profiles) =>
+            profiles.SelectMany(p => new[] { p.Name, p.GivenName }).Where(n => n.Trim().Length > 0)
+                .Any(n => Regex.IsMatch(buttonText, @"(?<!\w)" + Regex.Escape(n.Trim()) + @"(?!\w)"));
+
+        /// <summary>
+        /// Reads folder and names of each profile from Chrome's "Local State" file. The file
         /// also holds account details; only what is declared below is ever picked out of it.
         /// </summary>
-        public static Dictionary<string, string> ReadProfileNames(Stream localState) =>
+        public static Dictionary<string, ChromeProfile> ReadProfiles(Stream localState) =>
             (Json.Read<LocalState>(localState).Profile?.Known ?? new Dictionary<string, ProfileInfo>())
-                .ToDictionary(p => p.Key, p => p.Value?.Name ?? "");
+                .ToDictionary(p => p.Key, p => new ChromeProfile
+                { Name = p.Value?.Name ?? "", GivenName = p.Value?.GivenName ?? "" });
 
         [DataContract]
         private sealed class LocalState { [DataMember(Name = "profile")] public ProfileSection? Profile = null; }
@@ -52,7 +69,11 @@ namespace Everytab.Core
         private sealed class ProfileSection { [DataMember(Name = "info_cache")] public Dictionary<string, ProfileInfo>? Known = null; }
 
         [DataContract]
-        private sealed class ProfileInfo { [DataMember(Name = "name")] public string? Name = null; }
+        private sealed class ProfileInfo
+        {
+            [DataMember(Name = "name")] public string? Name = null;
+            [DataMember(Name = "gaia_given_name")] public string? GivenName = null;
+        }
 
         private static string Letters(string text) => new string(text.Where(char.IsLetterOrDigit).ToArray());
     }

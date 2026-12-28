@@ -1,9 +1,6 @@
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using Everytab.Core;
 using Xunit;
@@ -73,52 +70,90 @@ public class CoreTests
         Assert.Equal(expected, ChromeNames.FolderFor(id, new[] { "Default", "Profile 1", "Profile 11" }));
 
     [Fact]
-    public void Profile_names_come_from_chromes_own_list()
+    public void Profiles_come_from_chromes_own_list()
     {
-        var file = "{\"x\":[1],\"profile\":{\"info_cache\":{\"Default\":{\"user_name\":\"a@b.c\",\"name\":\"Kişisel\"},\"Profile 3\":{\"name\":\"Work\"}},\"last_used\":\"Default\"}}";
-        var names = ChromeNames.ReadProfileNames(new MemoryStream(Encoding.UTF8.GetBytes(file)));
-        Assert.Equal(new[] { "Default=Kişisel", "Profile 3=Work" }, names.Select(n => n.Key + "=" + n.Value));
-        Assert.Empty(ChromeNames.ReadProfileNames(new MemoryStream(Encoding.UTF8.GetBytes("{}"))));
-    }
-
-    static KeyValuePair<string, string> Page(string title, string url) => new KeyValuePair<string, string>(title, url);
-
-    [Fact]
-    public void Sites_are_found_for_open_tabs_only_and_the_latest_visit_wins()
-    {
-        var wanted = new HashSet<string> { Sites.Key("Trip ideas"), Sites.Key("(3) Inbox"), Sites.Key("Home"), Sites.Key("Never visited") };
-        var found = Sites.Match(wanted, new[]
-        {
-            Page("Closed page", "https://secret.example/"), Page("Trip ideas", "https://chatgpt.com/c/123"),
-            Page("(12) Inbox", "https://www.mail.example/u/0"), Page("Home", "https://new.example/"), Page("Home", "https://old.example/"),
-        });
-        Assert.Equal(new[] { "Home=new.example", "Inbox=mail.example", "Trip ideas=chatgpt.com" }, found.Select(f => f.Key + "=" + f.Value).OrderBy(x => x));
+        var file = "{\"x\":[1],\"profile\":{\"info_cache\":{\"Default\":{\"user_name\":\"a@b.c\",\"name\":\"Kişisel\",\"gaia_given_name\":\"Ada\"},\"Profile 3\":{\"name\":\"Work\"}},\"last_used\":\"Default\"}}";
+        var profiles = ChromeNames.ReadProfiles(new MemoryStream(Encoding.UTF8.GetBytes(file)));
+        Assert.Equal(new[] { "Default=Kişisel/Ada", "Profile 3=Work/" }, profiles.Select(p => p.Key + "=" + p.Value.Name + "/" + p.Value.GivenName));
+        Assert.Empty(ChromeNames.ReadProfiles(new MemoryStream(Encoding.UTF8.GetBytes("{}"))));
     }
 
     [Theory]
-    [InlineData("https://www.github.com/a", "github.com")]
+    [InlineData("Ada", true)]
+    [InlineData("Ada (Work)", true)]
+    [InlineData("Paused Work", true)]
+    [InlineData("Incognito", false)]
+    [InlineData("Incognito (2) You're Incognito", false)]
+    [InlineData("Gizli", false)]
+    [InlineData("Guest", false)]
+    [InlineData("Adam", false)]
+    [InlineData("", false)]
+    public void Only_windows_that_name_a_profile_are_trusted(string button, bool expected) =>
+        Assert.Equal(expected, ChromeNames.NamesProfile(button, new[]
+        { new ChromeProfile { Name = "Work", GivenName = "Ada" }, new ChromeProfile { Name = "Cog", GivenName = " " } }));
+
+    [Theory]
+    [InlineData("chatgpt.com/c/123", "chatgpt.com")]
+    [InlineData("https://www.github.com/a?b=c d", "github.com")]
+    [InlineData("example.org?q=a://b", "example.org")]
+    [InlineData("accounts.example.com/signin?continue=https://mail.example.com/", "accounts.example.com")]
+    [InlineData("view-source:https://example.com/", "")]
+    [InlineData("localhost:3000/x", "localhost")]
+    [InlineData("192.168.1.1", "192.168.1.1")]
+    [InlineData("şişli.example/yol", "şişli.example")]
+    [InlineData("chrome://settings", "")]
     [InlineData("file:///C:/x.html", "")]
-    [InlineData("nonsense", "")]
-    public void Site_of_an_address(string url, string expected) => Assert.Equal(expected, Sites.SiteOf(url));
+    [InlineData("C:/x.html", "")]
+    [InlineData("about:blank", "")]
+    [InlineData("how to cook rice", "")]
+    [InlineData("weather", "")]
+    [InlineData("", "")]
+    public void Site_in_the_address_bar(string text, string expected) => Assert.Equal(expected, Sites.FromAddressBar(text));
+
+    static readonly System.DateTime Today = new System.DateTime(2026, 12, 28);
+
+    static SiteMemory Reload(byte[] file)
+    {
+        var memory = new SiteMemory();
+        memory.Load(new MemoryStream(file));
+        return memory;
+    }
 
     [Fact]
-    public void Reads_a_real_history_file()
+    public void Learned_sites_survive_a_restart_without_readable_titles()
     {
-        // The app uses the SQLite built into Windows; here the same calls go to the Linux build of it.
-        try { NativeLibrary.SetDllImportResolver(Assembly.GetExecutingAssembly(), (name, a, p) => name == "winsqlite3" ? NativeLibrary.Load("libsqlite3.so.0") : System.IntPtr.Zero); }
-        catch (System.InvalidOperationException) { }
-        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        try
-        {
-            var script = "import sqlite3,sys\nd=sqlite3.connect(sys.argv[1])\nd.execute('create table urls(id integer primary key,url text,title text,last_visit_time integer)')\n"
-                + "d.executemany('insert into urls(url,title,last_visit_time) values(?,?,?)',[('https://a/','Eski',1),('https://b/','Yeni ş😀',2),('https://c/','',3)])\nd.commit()";
-            var python = Process.Start(new ProcessStartInfo("python3") { ArgumentList = { "-c", script, path } })!;
-            python.WaitForExit();
-            Assert.Equal(0, python.ExitCode);
-            Assert.Equal(new[] { Page("Yeni ş😀", "https://b/"), Page("Eski", "https://a/") }, HistoryFile.Pages(path).ToArray());
-            File.WriteAllText(path, "this is not a database, but it is long enough to be mistaken for one");
-            Assert.Throws<IOException>(() => HistoryFile.Pages(path).ToList());
-        }
-        finally { File.Delete(path); }
+        var memory = new SiteMemory();
+        Assert.Null(memory.TakeChanges(Today));
+        memory.Learn("(3) Trip ideas", "chatgpt.com", Today);
+        memory.Learn("New Tab", "", Today);
+        var file = memory.TakeChanges(Today)!;
+        Assert.Null(memory.TakeChanges(Today));
+        Assert.DoesNotContain("Trip", Encoding.UTF8.GetString(file));
+        var again = Reload(file);
+        Assert.Equal("chatgpt.com", again.Find("Trip ideas", Today));
+        Assert.Equal("chatgpt.com", again.Find("(12) Trip ideas", Today));
+        Assert.Equal("", again.Find("New Tab", Today));
+        again.Clear();
+        Assert.Equal("", again.Find("Trip ideas", Today));
     }
+
+    [Fact]
+    public void Sites_not_seen_for_a_month_are_forgotten()
+    {
+        var memory = new SiteMemory();
+        memory.Learn("Closed", "a.example", Today);
+        memory.Learn("Still open", "b.example", Today);
+        memory.Find("Still open", Today.AddDays(20));
+        var later = Reload(memory.TakeChanges(Today.AddDays(31))!);
+        Assert.Equal(1, later.Count);
+        Assert.Equal("b.example", later.Find("Still open", Today.AddDays(31)));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"salt\":\"\",\"sites\":{}}")]
+    [InlineData("{\"salt\":\"AAAA\",\"sites\":{\"x\":{}}}")]
+    [InlineData("not json")]
+    public void Damaged_site_file_is_refused(string file) =>
+        Assert.Throws<System.Runtime.Serialization.SerializationException>(() => Reload(Encoding.UTF8.GetBytes(file)));
 }

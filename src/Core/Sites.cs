@@ -1,41 +1,29 @@
 using System;
-using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Everytab.Core
 {
-    /// <summary>Works out which site an open tab is on by finding its title in the browsing history.</summary>
     public static class Sites
     {
-        private static readonly Regex Counter = new Regex(@"^\(\d+\+?\)\s*");
+        private static readonly Regex Scheme = new Regex(@"^[a-z][a-z0-9+.-]*://", RegexOptions.IgnoreCase);
 
-        /// <summary>Sites put counters in titles, as in "(3) Inbox". They change, so ignore them.</summary>
-        public static string Key(string title) => Counter.Replace(title.Trim(), "");
-
-        /// <param name="wanted">Keys of the open tabs.</param>
-        /// <param name="history">Title and address of visited pages, latest visit first.</param>
-        /// <returns>Site by key. Pages that are not open are never included.</returns>
-        public static Dictionary<string, string> Match(ISet<string> wanted, IEnumerable<KeyValuePair<string, string>> history)
+        /// <summary>
+        /// The site in Chrome's address bar, such as "github.com". Chrome leaves out "https://" and
+        /// "www.". "" for anything that is not a website, such as settings pages or typed words.
+        /// </summary>
+        public static string FromAddressBar(string text)
         {
-            var found = new Dictionary<string, string>();
-            if (wanted.Count == 0) return found;
-            foreach (var page in history)
+            text = text.Trim();
+            if (!Scheme.IsMatch(text))
             {
-                var key = Key(page.Key);
-                if (!wanted.Contains(key) || found.ContainsKey(key)) continue;
-                var site = SiteOf(page.Value);
-                if (site.Length == 0) continue;
-                found.Add(key, site);
-                if (found.Count == wanted.Count) break;
+                int end = text.IndexOfAny(new[] { '/', '?', '#' });
+                text = "https://" + (end < 0 ? text : text.Substring(0, end));
             }
-            return found;
-        }
-
-        public static string SiteOf(string address)
-        {
-            if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri)) return "";
+            if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? uri)) return "";
             if (uri.Scheme != "http" && uri.Scheme != "https") return "";
-            return uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host.Substring(4) : uri.Host;
+            var host = uri.Host;
+            if (host.IndexOf('.') < 0 && host != "localhost") return "";
+            return host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host.Substring(4) : host;
         }
     }
 }

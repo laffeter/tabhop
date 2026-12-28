@@ -21,8 +21,8 @@ namespace Everytab.Core
         /// <summary>The ID Windows groups taskbar buttons by. Only filled in for Chrome.</summary>
         public string TaskbarId = "";
 
-        /// <summary>For Chrome: the profile's folder and display name, or "" when unknown.</summary>
-        public string ProfileFolder = "", ProfileName = "";
+        /// <summary>For Chrome: the profile's display name, or "" when unknown.</summary>
+        public string ProfileName = "";
 
         public const string ChromeSuffix = " - Google Chrome";
 

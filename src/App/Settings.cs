@@ -10,8 +10,16 @@ namespace Everytab
     {
         [DataMember(Name = "hotkey")] public string Hotkey = "Alt+Q";
 
-        /// <summary>Look up the sites of open tabs in Chrome's history, so they can be searched.</summary>
-        [DataMember(Name = "searchBySite")] public bool SearchBySite = false;
+        /// <summary>Remember the sites of visited tabs, so they can be searched.</summary>
+        [DataMember(Name = "rememberSites")] public bool RememberSites = true;
+
+        // Reading a file skips the defaults above, so a setting that is missing there needs this.
+        [OnDeserializing]
+        private void SetDefaults(StreamingContext context)
+        {
+            Hotkey = "Alt+Q";
+            RememberSites = true;
+        }
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Everytab");

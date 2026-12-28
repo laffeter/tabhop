@@ -39,17 +39,17 @@ namespace Everytab
             };
 
             var settings = Settings.Load();
-            SiteFinder.DeleteCopies();
             ChromeProfiles.Refresh();
-            var reader = new ChromeTabReader();
-            var popup = new Popup(reader, new ExplorerSource(), settings.SearchBySite);
+            var sites = new SiteStore(settings.RememberSites);
+            var reader = new ChromeTabReader(sites);
+            var popup = new Popup(reader, new ExplorerSource());
             var showRequests = ThreadPool.RegisterWaitForSingleObject(show,
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
 
             using (new ChromeWatcher(reader))
             using (var tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "Everytab", Visible = true })
             {
-                tray.ContextMenuStrip = BuildMenu(app, popup, settings);
+                tray.ContextMenuStrip = BuildMenu(app, popup, settings, sites);
                 tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) popup.ShowNow(); };
 
                 var handle = new WindowInteropHelper(popup).EnsureHandle();
@@ -68,25 +68,25 @@ namespace Everytab
 
                 popup.LearnTabs();
                 app.Run();
+                sites.Save();
                 showRequests.Unregister(null); // also keeps it alive until here
                 Native.UnregisterHotKey(handle, 1);
                 tray.Visible = false;
             }
         }
 
-        private static Forms.ContextMenuStrip BuildMenu(Application app, Popup popup, Settings settings)
+        private static Forms.ContextMenuStrip BuildMenu(Application app, Popup popup, Settings settings, SiteStore sites)
         {
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Search tabs", null, (s, e) => popup.ShowNow());
-            var sites = new Forms.ToolStripMenuItem("Search Chrome tabs by site (reads local history)")
-            { CheckOnClick = true, Checked = settings.SearchBySite };
-            sites.CheckedChanged += (s, e) =>
+            var remember = new Forms.ToolStripMenuItem("Remember sites of visited tabs") { CheckOnClick = true, Checked = settings.RememberSites };
+            remember.CheckedChanged += (s, e) =>
             {
-                settings.SearchBySite = sites.Checked;
+                settings.RememberSites = sites.Enabled = remember.Checked;
                 settings.Save();
-                popup.SearchBySite(sites.Checked);
+                popup.LearnTabs();
             };
-            menu.Items.Add(sites);
+            menu.Items.Add(remember);
             var startup = new Forms.ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = StartsWithWindows };
             startup.CheckedChanged += (s, e) => StartsWithWindows = startup.Checked;
             menu.Items.Add(startup);
