@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public sealed class ChromeProfile
     {

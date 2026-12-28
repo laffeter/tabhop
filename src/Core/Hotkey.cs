@@ -1,6 +1,6 @@
 using System;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     /// <summary>Parses text such as "Alt+Q" into what RegisterHotKey expects.</summary>
     public sealed class Hotkey

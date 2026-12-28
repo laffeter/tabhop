@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public static class Search
     {

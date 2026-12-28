@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public enum ItemKind
     {

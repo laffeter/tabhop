@@ -1,7 +1,7 @@
 using System.IO;
 using System.Runtime.Serialization.Json;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public static class Json
     {

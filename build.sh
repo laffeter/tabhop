@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests everything, then puts a ready-to-copy app in dist/Everytab. Works on Linux, WSL and macOS.
+# Tests everything, then puts a ready-to-copy app in dist/Tabhop. Works on Linux, WSL and macOS.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -11,7 +11,7 @@ wait $core || failed=1
 wait $app || failed=1
 [ $failed = 0 ] || { echo "Build failed"; exit 1; }
 
-rm -rf dist/Everytab
-mkdir -p dist/Everytab
-cp src/App/bin/Release/net48/Everytab.exe src/App/bin/Release/net48/Everytab.exe.config dist/Everytab/
-echo "Built dist/Everytab"
+rm -rf dist/Tabhop
+mkdir -p dist/Tabhop
+cp src/App/bin/Release/net48/Tabhop.exe src/App/bin/Release/net48/Tabhop.exe.config dist/Tabhop/
+echo "Built dist/Tabhop"

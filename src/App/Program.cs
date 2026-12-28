@@ -5,26 +5,32 @@ using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
-using Everytab.Core;
+using Tabhop.Core;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-namespace Everytab
+namespace Tabhop
 {
     internal static class Program
     {
-        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         [STAThread]
         private static void Main()
         {
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Everytab-Show", out bool first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Tabhop-Show", out bool first))
             {
                 if (!first)
                 {
                     show.Set(); // already running: just open its pop-up
                     return;
                 }
+                if (FormerName.IsRunning)
+                {
+                    MessageBox.Show("Everytab, the old version of Tabhop, is still running. Exit it from its tray icon, then start Tabhop again.", "Tabhop");
+                    return;
+                }
+                FormerName.TakeOver();
                 RunApp(show);
             }
         }
@@ -47,7 +53,7 @@ namespace Everytab
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
 
             using (new ChromeWatcher(reader))
-            using (var tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "Everytab", Visible = true })
+            using (var tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "Tabhop", Visible = true })
             {
                 tray.ContextMenuStrip = BuildMenu(app, popup, settings, sites);
                 tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) popup.ShowNow(); };
@@ -61,7 +67,7 @@ namespace Everytab
                 var hotkey = Hotkey.Parse(settings.Hotkey);
                 bool registered = hotkey != null &&
                     Native.RegisterHotKey(handle, 1, hotkey.Modifiers | Native.MOD_NOREPEAT, hotkey.Key);
-                tray.ShowBalloonTip(5000, "Everytab",
+                tray.ShowBalloonTip(5000, "Tabhop",
                     registered ? "Running. Press " + settings.Hotkey + " to search your tabs."
                     : "The shortcut " + settings.Hotkey + " is invalid or used by another app. Change it in Settings from this icon.",
                     registered ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
@@ -96,15 +102,15 @@ namespace Everytab
             return menu;
         }
 
-        private static bool StartsWithWindows
+        public static bool StartsWithWindows
         {
-            get { using (var key = Registry.CurrentUser.OpenSubKey(RunKey)) return key?.GetValue("Everytab") != null; }
+            get { using (var key = Registry.CurrentUser.OpenSubKey(RunKey)) return key?.GetValue("Tabhop") != null; }
             set
             {
                 using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (value) key.SetValue("Everytab", "\"" + Assembly.GetExecutingAssembly().Location + "\"");
-                    else key.DeleteValue("Everytab", false);
+                    if (value) key.SetValue("Tabhop", "\"" + Assembly.GetExecutingAssembly().Location + "\"");
+                    else key.DeleteValue("Tabhop", false);
                 }
             }
         }
@@ -112,7 +118,7 @@ namespace Everytab
         /// <summary>The logo at the size the tray wants, which depends on screen scaling.</summary>
         private static Icon TrayIcon()
         {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("everytab.ico")!)
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("tabhop.ico")!)
                 return new Icon(stream, Forms.SystemInformation.SmallIconSize);
         }
     }

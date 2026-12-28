@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>
     /// Runs jobs one at a time on its own thread. Other programs can be slow to answer our

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public enum CardKind { ChromeProfile, Explorer, App, OtherApps }
 

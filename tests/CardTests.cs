@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Everytab.Core;
+using Tabhop.Core;
 using Xunit;
 
 public class CardTests

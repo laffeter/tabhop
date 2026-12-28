@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     /// <summary>
     /// Remembers which site a tab title belongs to, so "chatgpt" finds a tab titled "Trip ideas",

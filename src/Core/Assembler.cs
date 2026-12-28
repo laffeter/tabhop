@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     /// <summary>
     /// Merges the window list with the tabs found inside windows. Windows are the baseline, so a

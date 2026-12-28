@@ -2,7 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>Draws the connecting lines to the left of a tree row.</summary>
     public sealed class TreeLines : FrameworkElement

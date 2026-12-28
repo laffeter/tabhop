@@ -5,9 +5,9 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>
     /// File Explorer tabs. Explorer can be slow to answer, for example on a disconnected

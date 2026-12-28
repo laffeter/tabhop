@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>Lists the windows the taskbar would show, most recently used first.</summary>
     internal static class WindowSource

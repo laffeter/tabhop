@@ -1,7 +1,7 @@
 using System;
 using System.Text.RegularExpressions;
 
-namespace Everytab.Core
+namespace Tabhop.Core
 {
     public static class Sites
     {

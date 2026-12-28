@@ -5,9 +5,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>
     /// Reads Chrome's tab bar through UI Automation, the Windows feature screen readers use.

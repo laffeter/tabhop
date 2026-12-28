@@ -1,8 +1,8 @@
-<Window x:Class="Everytab.Popup"
+<Window x:Class="Tabhop.Popup"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:Everytab"
-        Title="Everytab" Width="1036" Height="640" WindowStyle="None" ResizeMode="NoResize"
+        xmlns:local="clr-namespace:Tabhop"
+        Title="Tabhop" Width="1036" Height="640" WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" Topmost="True" FontFamily="Segoe UI" FontSize="13"
         Background="{DynamicResource Back}" Foreground="{DynamicResource Text}"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">

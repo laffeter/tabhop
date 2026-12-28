@@ -8,10 +8,10 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Everytab.Core;
+using Tabhop.Core;
 using Microsoft.Win32;
 
-namespace Everytab
+namespace Tabhop
 {
     public partial class Popup : Window
     {

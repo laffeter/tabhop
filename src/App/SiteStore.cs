@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Runtime.Serialization;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>Keeps the learned sites in a small file, so a restart does not start from zero.</summary>
     internal sealed class SiteStore

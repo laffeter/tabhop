@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Threading;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>
     /// Keeps the remembered tabs of Chrome windows up to date, so they are known when a window

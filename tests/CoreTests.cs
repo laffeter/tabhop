@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using Everytab.Core;
+using Tabhop.Core;
 using Xunit;
 
 public class CoreTests

@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Runtime.Serialization;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     [DataContract]
     internal sealed class Settings
@@ -22,7 +22,7 @@ namespace Everytab
         }
 
         public static string Folder =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Everytab");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tabhop");
         public static string FilePath => Path.Combine(Folder, "settings.json");
 
         public static Settings Load()

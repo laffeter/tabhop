@@ -8,11 +8,11 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Everytab.Core;
+using Tabhop.Core;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>A card's colours: one accent, used faintly for everything but the marker.</summary>
     internal sealed class Accent

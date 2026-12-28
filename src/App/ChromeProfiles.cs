@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
-using Everytab.Core;
+using Tabhop.Core;
 
-namespace Everytab
+namespace Tabhop
 {
     /// <summary>Knows Chrome's profiles by folder and by the name the user gave them.</summary>
     internal static class ChromeProfiles

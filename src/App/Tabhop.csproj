@@ -9,17 +9,17 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>Everytab</AssemblyName>
-    <RootNamespace>Everytab</RootNamespace>
+    <AssemblyName>Tabhop</AssemblyName>
+    <RootNamespace>Tabhop</RootNamespace>
     <Version>0.1.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>../../assets/logo/everytab.ico</ApplicationIcon>
-    <StartupObject>Everytab.Program</StartupObject>
+    <ApplicationIcon>../../assets/logo/tabhop.ico</ApplicationIcon>
+    <StartupObject>Tabhop.Program</StartupObject>
     <DebugType>embedded</DebugType>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../assets/logo/everytab.ico" LogicalName="everytab.ico" />
+    <EmbeddedResource Include="../../assets/logo/tabhop.ico" LogicalName="tabhop.ico" />
     <Compile Include="../Core/**/*.cs" LinkBase="Core" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="Microsoft.CSharp" />
