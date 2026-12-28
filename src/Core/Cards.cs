@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace Everytab.Core
 {
@@ -53,6 +54,21 @@ namespace Everytab.Core
         /// <summary>What Enter should open if the user does nothing else.</summary>
         public string? SuggestedId;
         public int WindowCount, TabCount;
+
+        /// <summary>Equal for two overviews that look and behave the same, so redrawing can be skipped.</summary>
+        public string Fingerprint()
+        {
+            var text = new StringBuilder();
+            foreach (var card in Cards)
+            {
+                text.Append('\u0002').Append(card.Key).Append('\u0001').Append(card.Title).Append('\u0001')
+                    .Append(card.Subtitle).Append('\u0001').Append(card.Color);
+                foreach (var row in card.Rows)
+                    text.Append('\u0003').Append((int)row.Kind).Append(row.Key).Append('\u0001').Append(row.Text)
+                        .Append('\u0001').Append(row.Item?.Detail).Append(row.Item?.IsActive).Append(row.IsLast);
+            }
+            return text.ToString();
+        }
     }
 
     /// <summary>Turns the window groups into cards, each holding a small tree.</summary>
@@ -146,10 +162,11 @@ namespace Everytab.Core
             {
                 int number = 0;
                 int perWindow = Math.Max(4, limit / groups.Count);
-                foreach (var group in groups.OrderBy(WindowOrder))
+                // Not by last use, so windows keep their number each time the pop-up opens.
+                foreach (var group in groups.OrderBy(g => g.Items[0].WindowHandle))
                 {
                     number++;
-                    var windowKey = key + "/" + WindowOrder(group);
+                    var windowKey = key + "/" + group.Items[0].WindowHandle;
                     bool last = number == groups.Count;
                     card.Rows.Add(new TreeRow { Kind = RowKind.Window, Key = windowKey, Text = "Window " + number + "  (" + (group.TabsUnknown ? OnlyCurrent : group.Items.Count.ToString()) + ")", IsLast = last });
                     if (!searching && state.Collapsed.Contains(windowKey)) continue;
@@ -176,10 +193,6 @@ namespace Everytab.Core
                 rows.Add(new TreeRow { Kind = RowKind.More, Key = key, Text = (items.Count - shown.Count) + " more…", Depth = depth, ParentContinues = parentContinues });
             rows[rows.Count - 1].IsLast = true;
         }
-
-        /// <summary>Opening order, so windows keep their number while the pop-up is used.</summary>
-        private static long WindowOrder(Group group) =>
-            group.Items[0].Kind == ItemKind.ChromeTab ? group.Items[0].ChromeWindowId : group.Items[0].WindowHandle;
 
         private static Group With(Group g, IEnumerable<Item> items) => new Group
         {

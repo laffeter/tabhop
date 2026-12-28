@@ -16,13 +16,13 @@ namespace Everytab
     {
         private const double ColumnWidth = 340, RowHeight = 26;
 
-        private readonly ChromeHub _chrome;
         private readonly ChromeTabReader _reader;
         private readonly ExplorerSource _explorer;
+        private readonly SiteFinder _sites = new SiteFinder();
         private readonly TreeState _tree = new TreeState();
         private List<WindowInfo> _windows = new List<WindowInfo>();
         private List<ExplorerTab> _explorerTabs = new List<ExplorerTab>();
-        private List<SeenTab> _seenTabs = new List<SeenTab>();
+        private List<SeenTab> _chromeTabs = new List<SeenTab>();
         private List<List<CardView>> _columns = new List<List<CardView>>();
         private int _columnCount = 3;
         private RowView? _selected;
@@ -30,13 +30,12 @@ namespace Everytab
         private bool _opening;
         private bool _light;
 
-        internal Popup(ChromeHub chrome, ChromeTabReader reader, ExplorerSource explorer)
+        internal Popup(ChromeTabReader reader, ExplorerSource explorer, bool searchBySite)
         {
             InitializeComponent();
-            _chrome = chrome;
             _reader = reader;
             _explorer = explorer;
-            _chrome.Changed += () => Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) Rebuild(); }));
+            _sites.Enabled = searchBySite;
             Query.TextChanged += (s, e) => { _userMoved = false; Rebuild(); };
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => { if (!_opening) Hide(); };
@@ -73,11 +72,23 @@ namespace Everytab
             _ = RefreshChromeAsync();
         }
 
+        public void SearchBySite(bool enabled)
+        {
+            _sites.Enabled = enabled;
+            LearnTabs();
+        }
+
         private async Task RefreshChromeAsync()
         {
             try
             {
-                _seenTabs = await _reader.ListAsync(_windows);
+                var windows = _windows;
+                var tabs = await _reader.ListAsync(windows);
+                _sites.Apply(tabs, windows);
+                _chromeTabs = tabs;
+                if (IsVisible) Rebuild();
+                if (!await _sites.LookUpAsync(tabs, windows)) return;
+                _sites.Apply(tabs, windows);
                 if (IsVisible) Rebuild();
             }
             catch (Exception e) { Log.Write("Chrome tabs: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8")); }
@@ -94,7 +105,7 @@ namespace Everytab
         }
 
         private Overview BuildOverview() =>
-            CardBuilder.Build(Assembler.Build(_windows, _chrome.Profiles, _explorerTabs, _seenTabs), Query.Text, _tree);
+            CardBuilder.Build(Assembler.Build(_windows, _explorerTabs, _chromeTabs), Query.Text, _tree);
 
         private void Rebuild()
         {
@@ -266,16 +277,9 @@ namespace Everytab
                     case ItemKind.ExplorerTab:
                         await ConfirmAsync(_explorer.ActivateAsync(item.Explorer!), "Explorer");
                         break;
-                    case ItemKind.SeenTab:
-                        Native.BringForward(window);
-                        await ConfirmAsync(_reader.ActivateAsync(item.Seen!), "Chrome");
-                        break;
                     case ItemKind.ChromeTab:
-                        Native.AllowSetForegroundWindow(-1);
-                        bool ok = await _chrome.ActivateAsync(item.ProfileId, item.ChromeTabId);
-                        if (!ok) Log.Write("Chrome did not confirm the tab switch");
-                        if (item.WindowHandle != 0) Native.BringForward(window);
-                        else await WaitForOtherForeground();
+                        Native.BringForward(window);
+                        await ConfirmAsync(_reader.ActivateAsync(item.Chrome!), "Chrome");
                         break;
                 }
             }
@@ -294,19 +298,9 @@ namespace Everytab
                 Log.Write(app + " tab could not be confirmed");
         }
 
-        private async Task WaitForOtherForeground()
-        {
-            var own = new WindowInteropHelper(this).Handle;
-            for (int i = 0; i < 15 && Native.GetForegroundWindow() == own; i++) await Task.Delay(20);
-        }
-
         private async Task CloseAsync(Item item)
         {
-            if (item.Kind == ItemKind.ChromeTab)
-            {
-                await _chrome.CloseAsync(item.ProfileId, item.ChromeTabId); // the list updates when Chrome reports back
-            }
-            else if (item.Kind == ItemKind.Window)
+            if (item.Kind == ItemKind.Window)
             {
                 // A polite request: the app can still ask about unsaved work.
                 Native.PostMessage(new IntPtr(item.WindowHandle), Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);

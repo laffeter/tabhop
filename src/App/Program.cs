@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
-using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
@@ -17,14 +16,8 @@ namespace Everytab
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         [STAThread]
-        private static void Main(string[] args)
+        private static void Main()
         {
-            if (args.Any(a => a.StartsWith("chrome-extension://", StringComparison.Ordinal)))
-            {
-                Bridge.Run();
-                return;
-            }
-
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Everytab-Show", out bool first))
             {
                 if (!first)
@@ -46,14 +39,9 @@ namespace Everytab
             };
 
             var settings = Settings.Load();
-            var chrome = new ChromeHub();
-            if (settings.UseExtension)
-            {
-                chrome.Start();
-                ChromeSetup.RefreshIfRegistered();
-            }
+            SiteFinder.DeleteCopies();
             var reader = new ChromeTabReader();
-            var popup = new Popup(chrome, reader, new ExplorerSource());
+            var popup = new Popup(reader, new ExplorerSource(), settings.SearchBySite);
             var showRequests = ThreadPool.RegisterWaitForSingleObject(show,
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
 
@@ -89,7 +77,15 @@ namespace Everytab
         {
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Search tabs", null, (s, e) => popup.ShowNow());
-            if (settings.UseExtension) menu.Items.Add("Set up Chrome...", null, (s, e) => ChromeSetup.RunWizard());
+            var sites = new Forms.ToolStripMenuItem("Search Chrome tabs by site (reads local history)")
+            { CheckOnClick = true, Checked = settings.SearchBySite };
+            sites.CheckedChanged += (s, e) =>
+            {
+                settings.SearchBySite = sites.Checked;
+                settings.Save();
+                popup.SearchBySite(sites.Checked);
+            };
+            menu.Items.Add(sites);
             var startup = new Forms.ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = StartsWithWindows };
             startup.CheckedChanged += (s, e) => StartsWithWindows = startup.Checked;
             menu.Items.Add(startup);

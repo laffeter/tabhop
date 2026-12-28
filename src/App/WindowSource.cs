@@ -25,7 +25,7 @@ namespace Everytab
                     {
                         var path = Native.ProcessPath(pid);
                         var process = path.Length > 0 ? Path.GetFileNameWithoutExtension(path) : "";
-                        result.Add(new WindowInfo
+                        var window = new WindowInfo
                         {
                             Handle = h.ToInt64(),
                             Title = title,
@@ -34,8 +34,13 @@ namespace Everytab
                             // Store apps all share one host process, whose name means nothing to people.
                             AppName = process == "ApplicationFrameHost" ? title : AppName(path, process),
                             ExePath = path,
-                            TaskbarId = process.Equals("chrome", StringComparison.OrdinalIgnoreCase) ? Native.TaskbarId(h) : "",
-                        });
+                        };
+                        if (window.IsChromeBrowser)
+                        {
+                            window.TaskbarId = Native.TaskbarId(h);
+                            ChromeProfiles.Describe(window);
+                        }
+                        result.Add(window);
                     }
                 }
                 return true;
@@ -45,7 +50,7 @@ namespace Everytab
 
         /// <summary>A quick check for a normal Chrome window. Many other apps share its window class.</summary>
         public static bool IsChromeBrowser(IntPtr h) =>
-            Native.ClassName(h) == "Chrome_WidgetWin_1" && Native.Title(h).EndsWith(" - Google Chrome", StringComparison.Ordinal);
+            Native.ClassName(h) == "Chrome_WidgetWin_1" && Native.Title(h).EndsWith(WindowInfo.ChromeSuffix, StringComparison.Ordinal);
 
         private static bool OnTaskbar(IntPtr h)
         {

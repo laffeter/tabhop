@@ -3,12 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# These three do not depend on each other, so run them side by side.
-node --test tests/extension.test.mjs & extension=$!
+# These do not depend on each other, so run them side by side.
 dotnet test tests --nologo -v quiet & core=$!
 dotnet build src/App -c Release --nologo -v quiet & app=$!
 failed=0
-wait $extension || failed=1
 wait $core || failed=1
 wait $app || failed=1
 [ $failed = 0 ] || { echo "Build failed"; exit 1; }

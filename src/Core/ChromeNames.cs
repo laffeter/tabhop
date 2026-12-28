@@ -1,24 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Everytab.Core
 {
-    /// <summary>Makes sense of the names Chrome gives its windows and tabs.</summary>
+    /// <summary>Makes sense of the names Chrome gives its tabs, windows and profiles.</summary>
     public static class ChromeNames
     {
         private static readonly Regex MemoryNote = new Regex(@" [-–] (High )?memory usage [-–] .*$", RegexOptions.IgnoreCase);
-        private static readonly Regex NumberedProfile = new Regex(@"Profile[ _]?(\d+)$", RegexOptions.IgnoreCase);
+        private static readonly Regex ProfileSuffix = new Regex(@"Profile[ _]?(\d*)$", RegexOptions.IgnoreCase);
 
         /// <summary>Chrome can add "- Memory usage - 120 MB" to a tab's accessible name.</summary>
         public static string CleanTitle(string name) => MemoryNote.Replace(name, "").Trim();
 
         /// <summary>
-        /// Chrome gives each profile's windows their own taskbar ID, which ends in the profile's
-        /// folder name. Returns "Profile 3" for those, and "" for the first profile.
+        /// Chrome gives each profile's windows their own taskbar ID, which ends in the name of the
+        /// profile's folder. The first profile, "Default", has no such ending. "" means unknown.
         /// </summary>
-        public static string ProfileName(string taskbarId)
+        public static string FolderFor(string taskbarId, IEnumerable<string> folders)
         {
-            var match = NumberedProfile.Match(taskbarId);
-            return match.Success ? "Profile " + match.Groups[1].Value : "";
+            if (taskbarId.Length == 0) return "";
+            var all = folders.ToList();
+            var id = Letters(taskbarId);
+            return all.Where(f => f != "Default").OrderByDescending(f => f.Length)
+                    .FirstOrDefault(f => id.EndsWith(Letters(f), StringComparison.OrdinalIgnoreCase))
+                ?? (all.Contains("Default") && !ProfileSuffix.IsMatch(taskbarId) ? "Default" : "");
         }
+
+        /// <summary>What to call a profile whose real name is not known: "Profile 3", or "".</summary>
+        public static string NumberedName(string taskbarId)
+        {
+            var match = ProfileSuffix.Match(taskbarId);
+            return match.Success && match.Groups[1].Length > 0 ? "Profile " + match.Groups[1].Value : "";
+        }
+
+        /// <summary>
+        /// Reads folder and display name of each profile from Chrome's "Local State" file. The file
+        /// also holds account details; only what is declared below is ever picked out of it.
+        /// </summary>
+        public static Dictionary<string, string> ReadProfileNames(Stream localState) =>
+            (Json.Read<LocalState>(localState).Profile?.Known ?? new Dictionary<string, ProfileInfo>())
+                .ToDictionary(p => p.Key, p => p.Value?.Name ?? "");
+
+        [DataContract]
+        private sealed class LocalState { [DataMember(Name = "profile")] public ProfileSection? Profile = null; }
+
+        [DataContract]
+        private sealed class ProfileSection { [DataMember(Name = "info_cache")] public Dictionary<string, ProfileInfo>? Known = null; }
+
+        [DataContract]
+        private sealed class ProfileInfo { [DataMember(Name = "name")] public string? Name = null; }
+
+        private static string Letters(string text) => new string(text.Where(char.IsLetterOrDigit).ToArray());
     }
 }

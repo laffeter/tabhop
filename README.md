@@ -22,7 +22,7 @@ Pick one with the mouse or arrow keys, or type to filter.
 
 ## Install
 
-1. Run `./build.sh` (needs the .NET 10 SDK and Node 20+), then copy `dist/Everytab` to a permanent folder on Windows.
+1. Run `./build.sh` (needs the .NET 10 SDK), then copy `dist/Everytab` to a permanent folder on Windows.
 2. Start `Everytab.exe`. Nothing else to install: it uses the .NET Framework that comes with Windows 10 and 11.
 
 There is nothing to set up in Chrome.
@@ -30,7 +30,11 @@ There is nothing to set up in Chrome.
 ## Privacy
 
 Everything stays on your computer: no network requests, no telemetry. Tab titles are kept in memory only.
-Web pages themselves are never read.
+Web pages themselves are never read. Profile names come from Chrome's local settings file.
+
+**Search Chrome tabs by site** in the tray menu is off by default. It lets "github" find a tab whose title does not
+mention GitHub, by looking up the titles of open tabs in Chrome's history. The history file is copied, searched and the
+copy deleted at once. Only the sites of open tabs are kept, in memory.
 
 ## What it changes on Windows
 
@@ -43,7 +47,8 @@ Delete those and the app folder to uninstall.
 
 - Windows on other virtual desktops are not listed.
 - A Chrome window that was already minimized when Everytab started shows only its current tab until you open it once.
-- Chrome tab groups are not shown as groups yet, and tabs are found by title, not by address.
+- Chrome tab groups are not shown as groups yet.
+- Search by site misses tabs whose title changed since the visit, incognito tabs, and visits older than Chrome's history.
 - Single tabs cannot be closed from the pop-up yet.
 
 ## How it works
@@ -57,6 +62,3 @@ Each source feeds one list. Windows come first, so an app whose tabs cannot be r
 
 The code is in two parts: `src/Core` (merging, search, layout; no Windows dependencies, covered by `tests/`) and
 `src/App` (the Windows app).
-
-`extension/` is an optional, experimental Chrome extension that reports tabs directly, including addresses. It is off
-unless `"useExtension": true` is set in the settings file and the folder is copied next to `Everytab.exe`.

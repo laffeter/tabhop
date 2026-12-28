@@ -10,8 +10,8 @@ namespace Everytab
     {
         [DataMember(Name = "hotkey")] public string Hotkey = "Alt+Q";
 
-        /// <summary>Also accept tabs from the optional Chrome extension, which knows addresses and tab groups.</summary>
-        [DataMember(Name = "useExtension", EmitDefaultValue = false)] public bool UseExtension = false;
+        /// <summary>Look up the sites of open tabs in Chrome's history, so they can be searched.</summary>
+        [DataMember(Name = "searchBySite")] public bool SearchBySite = false;
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Everytab");
@@ -21,10 +21,10 @@ namespace Everytab
         {
             try
             {
-                if (File.Exists(FilePath)) return Json.Read<Settings>(File.ReadAllBytes(FilePath));
+                if (File.Exists(FilePath))
+                    using (var file = File.OpenRead(FilePath)) return Json.Read<Settings>(file);
                 var fresh = new Settings();
-                Directory.CreateDirectory(Folder);
-                File.WriteAllBytes(FilePath, Json.Write(fresh));
+                fresh.Save();
                 return fresh;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is SerializationException)
@@ -32,6 +32,12 @@ namespace Everytab
                 Log.Write("Settings could not be read, using defaults: " + e.Message);
                 return new Settings();
             }
+        }
+
+        public void Save()
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllBytes(FilePath, Json.Write(this));
         }
     }
 
