@@ -55,15 +55,16 @@ last used them, on your computer for 30 days. Incognito windows are never saved.
 
 ## Build
 
-Needs Linux or WSL and the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0).
+Needs the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```sh
 git clone https://github.com/laffeter/tabhop.git
 cd tabhop
-./build.sh
+dotnet test tests
+dotnet build src/App -c Release
 ```
 
-This runs the tests and creates `dist/Tabhop/Tabhop.exe`.
+This creates `src/App/bin/Release/net48/Tabhop.exe`.
 
 ## License
 
