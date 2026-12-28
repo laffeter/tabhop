@@ -6,7 +6,7 @@
 
 **See every open Chrome tab, File Explorer tab and window on Windows in one pop-up, and jump to it.**
 
-[Install](#install) · [Use](#use) · [Privacy](#privacy) · [Questions](#questions)
+[Install](#install) · [Usage](#usage) · [Privacy](#privacy) · [Limitations](#limitations) · [Building](#building-from-source)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/preview-dark.png">
@@ -42,11 +42,14 @@ to it: nothing to buy, no account, no plans to make it a product. It's early, so
 3. Press **Alt+Q**.
 
 Windows may warn you about an unknown publisher, because the app isn't signed. If you'd rather not trust a download,
-[build it yourself](#build-it-yourself).
+[build it from source](#building-from-source).
 
 To start it with Windows, right-click the tray icon. The shortcut can be changed under Settings in the same menu.
 
-## Use
+**Uninstall:** untick "Start with Windows" and exit from the tray menu, then delete the app's folder and
+`%LOCALAPPDATA%\Tabhop`, which holds the settings, the remembered sites and a log without titles or addresses.
+
+## Usage
 
 Type to filter, or pick with the mouse or the keyboard:
 
@@ -73,40 +76,66 @@ Everything stays on your computer. Tabhop makes no network requests and has no t
 
 Untick **Remember sites of visited tabs** in the tray menu to turn the saving off and delete the file.
 
-## Questions
+## How it works
 
-**How do I search open tabs across several Chrome profiles?**
-Press Alt+Q and type. Tabhop lists the tabs of every profile that has a window open.
+| Source | How Tabhop reads it |
+| --- | --- |
+| Windows | The same list of windows the taskbar shows |
+| Chrome tabs | Each window's tab bar, through UI Automation, the Windows interface that screen readers use |
+| Site of a Chrome tab | The address bar, while you are on that tab |
+| File Explorer tabs | The Windows Shell |
 
-**Does it need a Chrome extension?**
-No. It reads the tab bar through UI Automation, the Windows feature that screen readers use.
+Chrome doesn't share when a tab was last used, so Tabhop learns the order as you go. Tabs you haven't visited since you
+started using it are listed last, in the order of the tab bar.
 
-**Does it work with Edge, Firefox or Windows Terminal?**
-Their windows are listed and you can jump to them, but not to the single tabs inside.
+## Limitations
 
-**Why are some tabs not sorted by last use?**
-Chrome doesn't share when a tab was last used, so Tabhop learns it as you go. Tabs you haven't visited since you started
-using it come last, in the order of the tab bar.
+- Tabs are listed for Chrome and File Explorer only. Other apps, including Edge, Firefox and Windows Terminal, appear as
+  windows.
+- Chrome tab groups are not shown as groups.
+- Single tabs can't be closed from the pop-up, only whole windows.
+- Windows on other virtual desktops are not listed.
+- A Chrome window that was minimized before Tabhop started shows only its current tab until you open it once.
 
-**What doesn't work yet?**
-Chrome tab groups aren't shown as groups, windows on other virtual desktops aren't listed, and single tabs can't be
-closed from the pop-up. A Chrome window that was already minimized when Tabhop started shows only its current tab until
-you open it once.
+## Building from source
 
-**How do I remove it?**
-Untick "Start with Windows" and exit from the tray menu, then delete the app's folder and `%LOCALAPPDATA%\Tabhop`, which
-holds the settings, the remembered sites and a log without titles or addresses.
+**Requirements**
 
-## Build it yourself
+- [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Linux or WSL with Bash. The Windows app is cross-compiled, so building doesn't need Windows; running it does.
 
-With the [.NET 10 SDK](https://dotnet.microsoft.com/download), on Linux or WSL:
+**Build**
 
 ```sh
+git clone https://github.com/laffeter/tabhop.git
+cd tabhop
 ./build.sh
 ```
 
-It runs the tests and puts the app in `dist/Tabhop`. The code has two parts: `src/Core` holds the merging, search and
-layout, without any Windows code, and `src/App` is the Windows app.
+The script runs the tests, compiles a release build and writes two files to `dist/Tabhop`:
+
+| File | Purpose |
+| --- | --- |
+| `Tabhop.exe` | The app |
+| `Tabhop.exe.config` | Tells Windows which .NET version to use; keep it next to the app |
+
+Copy both to a folder on Windows and start `Tabhop.exe`.
+
+**Run only the tests**
+
+```sh
+dotnet test tests
+```
+
+**Project layout**
+
+| Path | Contents |
+| --- | --- |
+| `src/Core` | Grouping, search, sorting and layout; no Windows code |
+| `src/App` | The Windows app (WPF, .NET Framework 4.8): pop-up, tray icon, and the readers for Chrome and File Explorer |
+| `tests` | Unit tests for `src/Core` |
+
+Every push and pull request is built and tested by [GitHub Actions](.github/workflows/build.yml).
 
 ## Contributing
 
