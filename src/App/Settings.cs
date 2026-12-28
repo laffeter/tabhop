@@ -13,12 +13,16 @@ namespace Tabhop
         /// <summary>Remember the sites of visited tabs, so they can be searched.</summary>
         [DataMember(Name = "rememberSites")] public bool RememberSites = true;
 
+        /// <summary>Offer to install when started from somewhere else, such as Downloads.</summary>
+        [DataMember(Name = "askToInstall")] public bool AskToInstall = true;
+
         // Reading a file skips the defaults above, so a setting that is missing there needs this.
         [OnDeserializing]
         private void SetDefaults(StreamingContext context)
         {
             Hotkey = "Alt+Q";
             RememberSites = true;
+            AskToInstall = true;
         }
 
         public static string Folder =>

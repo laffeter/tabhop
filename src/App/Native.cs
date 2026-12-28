@@ -10,7 +10,7 @@ namespace Tabhop
         public const int SW_RESTORE = 9;
         public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000;
         public const uint GW_OWNER = 4;
-        public const int DWMWA_CLOAKED = 14, DWMWA_DARK_MODE = 20, DWMWA_CORNERS = 33;
+        public const int DWMWA_CLOAK = 13, DWMWA_CLOAKED = 14, DWMWA_DARK_MODE = 20, DWMWA_CORNERS = 33;
         public const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
         public const uint MOD_NOREPEAT = 0x4000;
 

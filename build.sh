@@ -13,5 +13,6 @@ wait $app || failed=1
 
 rm -rf dist/Tabhop
 mkdir -p dist/Tabhop
-cp src/App/bin/Release/net48/Tabhop.exe src/App/bin/Release/net48/Tabhop.exe.config dist/Tabhop/
+cp src/App/bin/Release/net48/Tabhop.exe dist/Tabhop/
+chmod +x dist/Tabhop/Tabhop.exe # so it can be started from WSL
 echo "Built dist/Tabhop"

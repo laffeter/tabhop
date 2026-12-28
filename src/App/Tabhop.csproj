@@ -15,6 +15,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../../assets/logo/tabhop.ico</ApplicationIcon>
     <StartupObject>Tabhop.Program</StartupObject>
+    <!-- One file to download: the generated .config would only repeat the default. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <DebugType>embedded</DebugType>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>

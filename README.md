@@ -36,18 +36,20 @@ to it: nothing to buy, no account, no plans to make it a product. It's early, so
 
 ## Install
 
-1. Download the zip from [Releases](../../releases) and unpack it to a folder you'll keep, such as
-   `%LOCALAPPDATA%\Programs\Tabhop`.
-2. Start `Tabhop.exe`. It sits in the tray, next to the clock.
-3. Press **Alt+Q**.
+1. Download `Tabhop.exe` from [Releases](../../releases) and start it.
+2. Choose **Yes** to install it for your Windows account. It copies itself to `%LOCALAPPDATA%\Programs\Tabhop` and adds a
+   Start menu entry; it never needs administrator rights. Choose **No** to run it from where it is.
+3. Press **Alt+Q**. Tabhop sits in the tray, next to the clock.
 
 Windows may warn you about an unknown publisher, because the app isn't signed. If you'd rather not trust a download,
 [build it from source](#building-from-source).
 
 To start it with Windows, right-click the tray icon. The shortcut can be changed under Settings in the same menu.
 
-**Uninstall:** untick "Start with Windows" and exit from the tray menu, then delete the app's folder and
-`%LOCALAPPDATA%\Tabhop`, which holds the settings, the remembered sites and a log without titles or addresses.
+**Update:** download the new `Tabhop.exe` and start it. It offers to replace the installed one and keeps your settings.
+
+**Uninstall:** remove Tabhop under Installed apps in Windows Settings. This also deletes its settings and remembered
+sites. If you chose not to install it, exit it from the tray menu and delete the file and `%LOCALAPPDATA%\Tabhop`.
 
 ## Usage
 
@@ -112,14 +114,8 @@ cd tabhop
 ./build.sh
 ```
 
-The script runs the tests, compiles a release build and writes two files to `dist/Tabhop`:
-
-| File | Purpose |
-| --- | --- |
-| `Tabhop.exe` | The app |
-| `Tabhop.exe.config` | Tells Windows which .NET version to use; keep it next to the app |
-
-Copy both to a folder on Windows and start `Tabhop.exe`.
+The script runs the tests, compiles a release build and writes the app to `dist/Tabhop/Tabhop.exe`. Start that file on
+Windows to install it.
 
 **Run only the tests**
 

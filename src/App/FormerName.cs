@@ -34,7 +34,7 @@ namespace Tabhop
                 using (var key = Registry.CurrentUser.OpenSubKey(Program.RunKey, true))
                 {
                     if (key?.GetValue(Name) == null) return;
-                    Program.StartsWithWindows = true;
+                    Program.StartWithWindows(System.Reflection.Assembly.GetExecutingAssembly().Location);
                     key.DeleteValue(Name, false);
                 }
             }

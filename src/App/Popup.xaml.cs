@@ -29,6 +29,7 @@ namespace Tabhop
         private RowView? _selected;
         private bool _userMoved;
         private bool _opening;
+        private bool _preparing;
         private bool _light;
 
         internal Popup(ChromeTabReader reader, ExplorerSource explorer)
@@ -44,12 +45,13 @@ namespace Tabhop
 
         public void Toggle()
         {
-            if (IsVisible) Hide(); else ShowNow();
+            if (IsVisible && !_preparing) Hide(); else ShowNow();
         }
 
         public void ShowNow()
         {
             var clock = Stopwatch.StartNew();
+            EndPreparing();
             var inFront = Native.GetForegroundWindow();
             _opening = false;
             _userMoved = false;
@@ -75,11 +77,58 @@ namespace Tabhop
             _ = RefreshChromeAsync(inFront);
         }
 
-        /// <summary>Reads the open Chrome windows once at startup, in case they are minimized later.</summary>
-        public void LearnTabs()
+        /// <summary>
+        /// Gets everything ready at startup: reads the open Chrome windows, in case they are minimized
+        /// later, and draws the pop-up once out of sight, because the first drawing is by far the slowest.
+        /// </summary>
+        public async void Prepare()
+        {
+            try
+            {
+                await Task.WhenAll(LearnTabs(), RefreshExplorerAsync());
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                if (IsVisible) return; // already opened by hand
+                var clock = Stopwatch.StartNew();
+                ApplyTheme();
+                var overview = BuildOverview();
+                FitToMonitor(overview.Cards);
+                Rebuild(overview);
+                if (!Cloak(true)) return; // it would flash on screen
+                _preparing = true;
+                ShowActivated = false;
+                Show();
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle); // after the drawing
+                if (!_preparing) return; // opened by hand in the meantime
+                EndPreparing();
+                Log.Write("Prepared in " + clock.ElapsedMilliseconds + " ms");
+            }
+            catch (Exception e)
+            {
+                EndPreparing();
+                Log.Write("Preparing: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8"));
+            }
+        }
+
+        private void EndPreparing()
+        {
+            if (!_preparing) return;
+            _preparing = false;
+            Hide();
+            ShowActivated = true;
+            Cloak(false);
+        }
+
+        /// <summary>A cloaked window is drawn as usual, but Windows doesn't put it on screen.</summary>
+        private bool Cloak(bool on)
+        {
+            int value = on ? 1 : 0;
+            return Native.DwmSetWindowAttribute(new WindowInteropHelper(this).EnsureHandle(), Native.DWMWA_CLOAK, ref value, 4) == 0;
+        }
+
+        public Task LearnTabs()
         {
             _windows = WindowSource.List();
-            _ = RefreshChromeAsync(Native.GetForegroundWindow());
+            return RefreshChromeAsync(Native.GetForegroundWindow());
         }
 
         private async Task RefreshChromeAsync(IntPtr inFront)

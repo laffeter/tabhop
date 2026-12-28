@@ -16,26 +16,34 @@ namespace Tabhop
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Tabhop-Show", out bool first))
+            if (Array.IndexOf(args, Installer.UninstallArgument) >= 0)
+            {
+                Installer.Uninstall();
+                return;
+            }
+            if (FormerName.IsRunning)
+            {
+                MessageBox.Show("Everytab, the old version of Tabhop, is still running. Exit it from its tray icon, then start Tabhop again.", "Tabhop");
+                return;
+            }
+            FormerName.TakeOver();
+            if (!Installer.ShouldRun()) return;
+
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, RunningCopy.ShowSignal, out bool first))
             {
                 if (!first)
                 {
                     show.Set(); // already running: just open its pop-up
                     return;
                 }
-                if (FormerName.IsRunning)
-                {
-                    MessageBox.Show("Everytab, the old version of Tabhop, is still running. Exit it from its tray icon, then start Tabhop again.", "Tabhop");
-                    return;
-                }
-                FormerName.TakeOver();
-                RunApp(show);
+                using (var exit = new EventWaitHandle(false, EventResetMode.AutoReset, RunningCopy.ExitSignal))
+                    RunApp(show, exit);
             }
         }
 
-        private static void RunApp(EventWaitHandle show)
+        private static void RunApp(EventWaitHandle show, EventWaitHandle exit)
         {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (s, e) =>
@@ -51,6 +59,9 @@ namespace Tabhop
             var popup = new Popup(reader, new ExplorerSource());
             var showRequests = ThreadPool.RegisterWaitForSingleObject(show,
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
+            // An update or uninstall needs this copy out of the way.
+            var exitRequests = ThreadPool.RegisterWaitForSingleObject(exit,
+                (s, t) => app.Dispatcher.BeginInvoke(new Action(app.Shutdown)), null, -1, true);
 
             using (new ChromeWatcher(reader))
             using (var tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "Tabhop", Visible = true })
@@ -72,10 +83,11 @@ namespace Tabhop
                     : "The shortcut " + settings.Hotkey + " is invalid or used by another app. Change it in Settings from this icon.",
                     registered ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
 
-                popup.LearnTabs();
+                popup.Prepare();
                 app.Run();
                 sites.Save();
-                showRequests.Unregister(null); // also keeps it alive until here
+                showRequests.Unregister(null); // also keeps them alive until here
+                exitRequests.Unregister(null);
                 Native.UnregisterHotKey(handle, 1);
                 tray.Visible = false;
             }
@@ -94,10 +106,11 @@ namespace Tabhop
             };
             menu.Items.Add(remember);
             var startup = new Forms.ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = StartsWithWindows };
-            startup.CheckedChanged += (s, e) => StartsWithWindows = startup.Checked;
+            startup.CheckedChanged += (s, e) => StartWithWindows(startup.Checked ? Assembly.GetExecutingAssembly().Location : null);
             menu.Items.Add(startup);
             menu.Items.Add("Settings (restart to apply)", null, (s, e) => Process.Start("notepad.exe", "\"" + Settings.FilePath + "\""));
             menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(new Forms.ToolStripMenuItem("Tabhop " + Installer.Version) { Enabled = false });
             menu.Items.Add("Exit", null, (s, e) => app.Shutdown());
             return menu;
         }
@@ -105,13 +118,15 @@ namespace Tabhop
         public static bool StartsWithWindows
         {
             get { using (var key = Registry.CurrentUser.OpenSubKey(RunKey)) return key?.GetValue("Tabhop") != null; }
-            set
+        }
+
+        /// <param name="exe">The copy to start, or null to stop starting with Windows.</param>
+        public static void StartWithWindows(string? exe)
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
             {
-                using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
-                {
-                    if (value) key.SetValue("Tabhop", "\"" + Assembly.GetExecutingAssembly().Location + "\"");
-                    else key.DeleteValue("Tabhop", false);
-                }
+                if (exe != null) key.SetValue("Tabhop", "\"" + exe + "\"");
+                else key.DeleteValue("Tabhop", false);
             }
         }
 

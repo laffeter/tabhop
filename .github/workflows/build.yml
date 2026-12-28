@@ -23,7 +23,7 @@ jobs:
           name: Tabhop
           path: dist/Tabhop
 
-  # Pushing a tag such as v0.1.0 publishes a release with the zip people download.
+  # Pushing a tag such as v0.1.0 publishes a release with the app people download.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
@@ -36,7 +36,6 @@ jobs:
           name: Tabhop
           path: Tabhop
       - run: |
-          zip -r "Tabhop-$GITHUB_REF_NAME.zip" Tabhop
-          gh release create "$GITHUB_REF_NAME" "Tabhop-$GITHUB_REF_NAME.zip" --repo "$GITHUB_REPOSITORY" --title "Tabhop $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" Tabhop/Tabhop.exe --repo "$GITHUB_REPOSITORY" --title "Tabhop $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
