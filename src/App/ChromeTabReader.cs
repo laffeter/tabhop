@@ -78,7 +78,7 @@ namespace Everytab
         /// <summary>The same place in the bar if the title still fits, otherwise the nearest tab with that title.</summary>
         private static AutomationElement? Pick(List<AutomationElement> tabs, SeenTab wanted) =>
             tabs.Select((element, index) => new { element, index })
-                .Where(t => ChromeNames.CleanTitle(t.element.Current.Name) == wanted.Title)
+                .Where(t => ChromeNames.CleanTitle(t.element.Cached.Name) == wanted.Title)
                 .OrderBy(t => Math.Abs(t.index - wanted.Index))
                 .FirstOrDefault()?.element;
 
@@ -92,7 +92,7 @@ namespace Everytab
                 {
                     WindowHandle = window,
                     Index = i,
-                    Title = ChromeNames.CleanTitle(t.Current.Name),
+                    Title = ChromeNames.CleanTitle(t.Cached.Name),
                     IsActive = IsSelected(t),
                 }).ToList();
                 return true;
@@ -105,9 +105,28 @@ namespace Everytab
         }
 
         private static bool IsSelected(AutomationElement tab) =>
-            tab.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true;
+            tab.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is true;
 
+        /// <summary>
+        /// What to send along with every element we ask for. Without this, each title and state is
+        /// a separate question to Chrome, which adds up with many tabs.
+        /// </summary>
+        private static CacheRequest Details()
+        {
+            var request = new CacheRequest();
+            request.Add(AutomationElement.ControlTypeProperty);
+            request.Add(AutomationElement.NameProperty);
+            request.Add(SelectionItemPattern.IsSelectedProperty);
+            return request;
+        }
+
+        /// <summary>The tabs with their details as they are at this moment.</summary>
         private static List<AutomationElement> FindTabs(IntPtr window)
+        {
+            using (Details().Activate()) return SearchTabs(window);
+        }
+
+        private static List<AutomationElement> SearchTabs(IntPtr window)
         {
             var isTab = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem);
             var queue = new Queue<AutomationElement>();
@@ -116,7 +135,7 @@ namespace Everytab
             {
                 foreach (AutomationElement child in queue.Dequeue().FindAll(TreeScope.Children, Condition.TrueCondition))
                 {
-                    var type = child.Current.ControlType;
+                    var type = child.Cached.ControlType;
                     if (type == ControlType.Document) continue; // the web page: large, and none of our business
                     if (type == ControlType.Tab)
                     {

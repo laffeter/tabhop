@@ -40,6 +40,7 @@ namespace Everytab
 
             var settings = Settings.Load();
             SiteFinder.DeleteCopies();
+            ChromeProfiles.Refresh();
             var reader = new ChromeTabReader();
             var popup = new Popup(reader, new ExplorerSource(), settings.SearchBySite);
             var showRequests = ThreadPool.RegisterWaitForSingleObject(show,

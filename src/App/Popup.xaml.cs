@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,6 +26,7 @@ namespace Everytab
         private List<SeenTab> _chromeTabs = new List<SeenTab>();
         private List<List<CardView>> _columns = new List<List<CardView>>();
         private int _columnCount = 3;
+        private string _shown = ""; // what is on screen now, to skip redrawing the same thing
         private RowView? _selected;
         private bool _userMoved;
         private bool _opening;
@@ -36,7 +38,7 @@ namespace Everytab
             _reader = reader;
             _explorer = explorer;
             _sites.Enabled = searchBySite;
-            Query.TextChanged += (s, e) => { _userMoved = false; Rebuild(); };
+            Query.TextChanged += (s, e) => { _userMoved = false; if (IsVisible) Rebuild(); };
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => { if (!_opening) Hide(); };
             Columns.MouseLeftButtonUp += OnClick;
@@ -49,17 +51,25 @@ namespace Everytab
 
         public void ShowNow()
         {
+            var clock = Stopwatch.StartNew();
             _opening = false;
             _userMoved = false;
             _tree.ShowAll.Clear();
             ApplyTheme();
             _windows = WindowSource.List();
+            long listed = clock.ElapsedMilliseconds;
             Query.Clear();
-            FitToMonitor();
-            Rebuild();
+            Select(null); // start from the suggested row again
+            var overview = BuildOverview();
+            FitToMonitor(overview.Cards);
+            Rebuild(overview);
+            long prepared = clock.ElapsedMilliseconds;
             Show();
             Activate();
             Query.Focus();
+            // "Loaded" work runs right after the first drawing.
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => Log.Write("Opened in " + clock.ElapsedMilliseconds
+                + " ms (windows " + listed + ", layout " + (prepared - listed) + ", drawing " + (clock.ElapsedMilliseconds - prepared) + ")")));
             // Show what we already know at once, then fill in the answers as they arrive.
             _ = RefreshExplorerAsync();
             _ = RefreshChromeAsync();
@@ -86,10 +96,13 @@ namespace Everytab
                 var tabs = await _reader.ListAsync(windows);
                 _sites.Apply(tabs, windows);
                 _chromeTabs = tabs;
-                if (IsVisible) Rebuild();
-                if (!await _sites.LookUpAsync(tabs, windows)) return;
-                _sites.Apply(tabs, windows);
-                if (IsVisible) Rebuild();
+                Rebuild(); // also when hidden: the next opening then has less to do
+                if (await _sites.LookUpAsync(tabs, windows))
+                {
+                    _sites.Apply(tabs, windows);
+                    Rebuild();
+                }
+                await Task.Run(new Action(ChromeProfiles.Refresh));
             }
             catch (Exception e) { Log.Write("Chrome tabs: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8")); }
         }
@@ -99,7 +112,7 @@ namespace Everytab
             try
             {
                 _explorerTabs = await _explorer.ListAsync();
-                if (IsVisible) Rebuild();
+                Rebuild();
             }
             catch (Exception e) { Log.Write("Explorer tabs: " + e.GetType().Name + " 0x" + e.HResult.ToString("X8")); }
         }
@@ -107,19 +120,27 @@ namespace Everytab
         private Overview BuildOverview() =>
             CardBuilder.Build(Assembler.Build(_windows, _explorerTabs, _chromeTabs), Query.Text, _tree);
 
-        private void Rebuild()
+        private void Rebuild() => Rebuild(BuildOverview());
+
+        private void Rebuild(Overview overview)
         {
             var keep = _userMoved ? _selected?.Identity : null;
-            var overview = BuildOverview();
             bool searching = !string.IsNullOrWhiteSpace(Query.Text);
-            _columns = CardBuilder.Arrange(overview.Cards, _columnCount)
-                .Select(column => column.Select(card => new CardView(card, _light, searching)).ToList()).ToList();
-            Columns.ItemsSource = _columns;
+            var wanted = _columnCount + "|" + _light + "|" + searching + "|" + overview.Fingerprint();
+            bool changed = wanted != _shown;
+            if (changed)
+            {
+                _shown = wanted;
+                _columns = CardBuilder.Arrange(overview.Cards, _columnCount)
+                    .Select(column => column.Select(card => new CardView(card, _light, searching)).ToList()).ToList();
+                Columns.ItemsSource = _columns;
+            }
 
             var rows = AllRows().ToList();
-            Select(rows.FirstOrDefault(r => r.Identity == keep)
+            var row = rows.FirstOrDefault(r => r.Identity == keep)
                 ?? rows.FirstOrDefault(r => r.Tree.Item != null && r.Tree.Item.Id == overview.SuggestedId)
-                ?? rows.FirstOrDefault());
+                ?? rows.FirstOrDefault();
+            if (changed || row != _selected) Select(row); // selecting also scrolls, so not without reason
 
             Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Status.Text = overview.Cards.Count == 0 ? "Nothing matches"
@@ -312,7 +333,7 @@ namespace Everytab
         }
 
         /// <summary>Sizes the pop-up to its content and centres it on the monitor with the mouse.</summary>
-        private void FitToMonitor()
+        private void FitToMonitor(List<Card> cards)
         {
             var handle = new WindowInteropHelper(this).EnsureHandle();
             Native.GetCursorPos(out var cursor);
@@ -325,7 +346,6 @@ namespace Everytab
             double scale = Math.Max(96, Native.GetDpiForWindow(handle)) / 96.0;
             double maxWidth = (work.Right - work.Left) / scale * 0.92, maxHeight = (work.Bottom - work.Top) / scale * 0.85;
 
-            var cards = BuildOverview().Cards;
             int wanted = Math.Min(4, Math.Max(2, cards.Count));
             _columnCount = Math.Max(1, Math.Min(wanted, (int)(maxWidth / ColumnWidth)));
             Resources["ColumnCount"] = _columnCount;

@@ -13,7 +13,7 @@ namespace Everytab
         public static readonly string Folder =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "User Data");
 
-        private static Dictionary<string, string> _names = new Dictionary<string, string>();
+        private static volatile Dictionary<string, string> _names = new Dictionary<string, string>();
         private static DateTime _loaded;
         private static readonly HashSet<string> Reported = new HashSet<string>();
 
@@ -22,17 +22,19 @@ namespace Everytab
         /// <summary>Fills in which profile a Chrome window belongs to.</summary>
         public static void Describe(WindowInfo window)
         {
-            if (DateTime.UtcNow - _loaded > TimeSpan.FromMinutes(10)) Load();
-            window.ProfileFolder = ChromeNames.FolderFor(window.TaskbarId, _names.Keys);
-            window.ProfileName = _names.TryGetValue(window.ProfileFolder, out var name) && name.Length > 0
+            var names = _names;
+            window.ProfileFolder = ChromeNames.FolderFor(window.TaskbarId, names.Keys);
+            window.ProfileName = names.TryGetValue(window.ProfileFolder, out var name) && name.Length > 0
                 ? name : ChromeNames.NumberedName(window.TaskbarId);
             // The ID holds a folder such as "Profile 3", not the profile's name.
             if (window.ProfileFolder.Length == 0 && Reported.Add(window.TaskbarId))
                 Log.Write("Chrome profile not recognised from taskbar ID \"" + window.TaskbarId + "\"");
         }
 
-        private static void Load()
+        /// <summary>Reads the names if that was a while ago. Reads a file, so keep it out of the pop-up's way.</summary>
+        public static void Refresh()
         {
+            if (DateTime.UtcNow - _loaded < TimeSpan.FromMinutes(10)) return;
             _loaded = DateTime.UtcNow;
             try
             {
