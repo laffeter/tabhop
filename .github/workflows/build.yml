@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tabhop
+          path: dist/Tabhop
+
+  # Pushing a tag such as v0.1.0 publishes a release with the zip people download.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Tabhop
+          path: Tabhop
+      - run: |
+          zip -r "Tabhop-$GITHUB_REF_NAME.zip" Tabhop
+          gh release create "$GITHUB_REF_NAME" "Tabhop-$GITHUB_REF_NAME.zip" --repo "$GITHUB_REPOSITORY" --title "Tabhop $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
