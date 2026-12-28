@@ -31,6 +31,9 @@ namespace Tabhop
         private bool _opening;
         private bool _preparing;
         private bool _light;
+        private Native.RECT _screen;
+        private double _scale = 1;
+        private Placement _opened; // in pixels, as is _screen
 
         internal Popup(ChromeTabReader reader, ExplorerSource explorer)
         {
@@ -263,6 +266,7 @@ namespace Tabhop
                     if (at > 0) MoveTo(rows[at - 1]);
                     _tree.ShowAll.Add(row.Tree.Key);
                     Rebuild();
+                    FitToCards();
                     break;
             }
         }
@@ -271,6 +275,7 @@ namespace Tabhop
         {
             if (!_tree.Collapsed.Remove(key)) _tree.Collapsed.Add(key);
             Rebuild();
+            FitToCards();
         }
 
         private void MoveTo(RowView row)
@@ -384,15 +389,32 @@ namespace Tabhop
             int wanted = Math.Min(4, Math.Max(2, cards.Count));
             _columnCount = Math.Max(1, Math.Min(wanted, (int)(maxWidth / ColumnWidth)));
             Resources["ColumnCount"] = _columnCount;
-            double tallest = CardBuilder.Arrange(cards, _columnCount).Max(c => c.Sum(card => card.Rows.Count * RowHeight + 56));
             Width = _columnCount * ColumnWidth + 16;
-            Height = Math.Min(maxHeight, Math.Max(360, tallest + 110));
+            Height = Math.Min(maxHeight, Math.Max(360, HeightFor(CardBuilder.Arrange(cards, _columnCount).Select(column => column.Select(card => card.Rows.Count)))));
 
             Native.GetWindowRect(handle, out var size);
-            Native.SetWindowPos(handle, IntPtr.Zero,
-                work.Left + (work.Right - work.Left - (size.Right - size.Left)) / 2,
-                work.Top + (work.Bottom - work.Top - (size.Bottom - size.Top)) / 2, 0, 0, flags);
+            int top = work.Top + (work.Bottom - work.Top - (size.Bottom - size.Top)) / 2;
+            Native.SetWindowPos(handle, IntPtr.Zero, work.Left + (work.Right - work.Left - (size.Right - size.Left)) / 2, top, 0, 0, flags);
+            _screen = work;
+            _scale = scale;
+            _opened = new Placement { Top = top, Height = size.Bottom - size.Top };
         }
+
+        /// <summary>Grows after expanding a card, and shrinks back after collapsing it.</summary>
+        private void FitToCards()
+        {
+            var wanted = HeightFor(_columns.Select(column => column.Select(card => card.Rows.Count)));
+            var place = _opened.Grow(wanted * _scale, _screen.Top, _screen.Bottom);
+            var handle = new WindowInteropHelper(this).Handle;
+            Native.GetWindowRect(handle, out var now);
+            Native.SetWindowPos(handle, IntPtr.Zero, now.Left, (int)place.Top, 0, 0,
+                Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            Height = place.Height / _scale;
+        }
+
+        /// <summary>The height at which the longest column fits without scrolling.</summary>
+        private static double HeightFor(IEnumerable<IEnumerable<int>> rowCounts) =>
+            rowCounts.Max(column => column.Sum(rows => rows * RowHeight + 56)) + 110;
 
         private void ApplyTheme()
         {
