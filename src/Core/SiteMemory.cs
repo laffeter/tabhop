@@ -10,7 +10,8 @@ using System.Text.RegularExpressions;
 namespace Everytab.Core
 {
     /// <summary>
-    /// Remembers which site a tab title belongs to, so "chatgpt" finds a tab titled "Trip ideas".
+    /// Remembers which site a tab title belongs to, so "chatgpt" finds a tab titled "Trip ideas",
+    /// and when that tab was last used.
     /// Titles are only kept as keyed hashes: they can be looked up, but not read back.
     /// Safe to use from several threads.
     /// </summary>
@@ -26,14 +27,17 @@ namespace Everytab.Core
 
         public int Count { get { lock (_gate) return _data.Sites!.Count; } }
 
-        public void Learn(string title, string site, DateTime now)
+        /// <param name="inUse">The user is on this tab now, rather than it being in front in some other window.</param>
+        public void Learn(string title, string site, bool inUse, DateTime now)
         {
             if (site.Length == 0 || Clean(title).Length == 0) return;
             lock (_gate)
             {
                 var key = Key(title);
-                if (_data.Sites!.TryGetValue(key, out var known) && known.Site == site && known.Day == Day(now)) return;
-                _data.Sites[key] = new Entry { Site = site, Day = Day(now) };
+                Entry? known = _data.Sites!.TryGetValue(key, out var entry) ? entry : null;
+                long used = inUse ? Minute(now) : known?.Used ?? 0;
+                if (known != null && known.Site == site && known.Day == Day(now) && known.Used == used) return;
+                _data.Sites[key] = new Entry { Site = site, Day = Day(now), Used = used };
                 _changed = true;
             }
         }
@@ -51,6 +55,13 @@ namespace Everytab.Core
                 }
                 return known.Site!;
             }
+        }
+
+        /// <summary>To the minute. DateTime.MinValue when not known.</summary>
+        public DateTime LastUsed(string title)
+        {
+            lock (_gate)
+                return _data.Sites!.TryGetValue(Key(title), out var known) && known.Used > 0 ? Start.AddMinutes(known.Used) : DateTime.MinValue;
         }
 
         public void Clear()
@@ -84,7 +95,7 @@ namespace Everytab.Core
         }
 
         /// <summary>Sites put counters in titles, as in "(3) Inbox". They change, so ignore them.</summary>
-        private static string Clean(string title) => Counter.Replace(title.Trim(), "");
+        public static string Clean(string title) => Counter.Replace(title.Trim(), "");
 
         private string Key(string title)
         {
@@ -92,7 +103,9 @@ namespace Everytab.Core
                 return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(Clean(title))), 0, 15);
         }
 
-        private static int Day(DateTime time) => (int)(time - new DateTime(2020, 1, 1)).TotalDays;
+        private static readonly DateTime Start = new DateTime(2020, 1, 1);
+        private static int Day(DateTime time) => (int)(time - Start).TotalDays;
+        private static long Minute(DateTime time) => (long)(time - Start).TotalMinutes;
 
         private static Saved Fresh()
         {
@@ -112,7 +125,10 @@ namespace Everytab.Core
         private sealed class Entry
         {
             [DataMember(Name = "site")] public string? Site = null;
+            /// <summary>Last day the tab was seen open.</summary>
             [DataMember(Name = "day")] public int Day = 0;
+            /// <summary>Minute the tab was last in use, or 0.</summary>
+            [DataMember(Name = "used")] public long Used = 0;
         }
     }
 }

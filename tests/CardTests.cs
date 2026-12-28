@@ -63,11 +63,21 @@ public class CardTests
         var state = new TreeState();
         List<TreeRow> Rows() => Build(new[] { Chrome(1) }, Tabs(1, 60, active: 50), "", state).Cards[0].Rows;
         var rows = Rows();
-        Assert.Equal(CardBuilder.RowLimit + 2, rows.Count);
-        Assert.Contains(rows, r => r.Text == "h1t50");
-        Assert.Equal("45 more…", rows.Last().Text);
+        Assert.Equal(CardBuilder.RowLimit + 1, rows.Count);
+        Assert.Equal(new[] { "h1t50", "h1t0" }, rows.Take(2).Select(r => r.Text));
+        Assert.Equal("46 more…", rows.Last().Text);
         state.ShowAll.Add(rows.Last().Key);
         Assert.Equal(60, Rows().Count);
+    }
+
+    [Fact]
+    public void Tabs_are_listed_by_last_use()
+    {
+        var tabs = Tabs(1, 6, active: 4).ToList();
+        tabs[1].LastUsed = new System.DateTime(2026, 12, 28, 9, 0, 0);
+        tabs[5].LastUsed = new System.DateTime(2026, 12, 28, 10, 0, 0);
+        var card = Assert.Single(Build(new[] { Chrome(1) }, tabs).Cards);
+        Assert.Equal(new[] { "h1t4", "h1t5", "h1t1", "h1t0", "h1t2", "h1t3" }, card.Rows.Select(r => r.Text));
     }
 
     [Fact]

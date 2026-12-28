@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Everytab.Core
@@ -41,6 +42,8 @@ namespace Everytab.Core
         /// <summary>Such as "github.com". "" when unknown.</summary>
         public string Site = "";
         public bool IsActive;
+        /// <summary>When it was last seen in front. DateTime.MinValue when we never saw that.</summary>
+        public DateTime LastUsed;
     }
 
     /// <summary>One File Explorer tab. TabHandle is 0 when Windows does not expose it.</summary>

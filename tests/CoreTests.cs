@@ -124,8 +124,9 @@ public class CoreTests
     {
         var memory = new SiteMemory();
         Assert.Null(memory.TakeChanges(Today));
-        memory.Learn("(3) Trip ideas", "chatgpt.com", Today);
-        memory.Learn("New Tab", "", Today);
+        memory.Learn("(3) Trip ideas", "chatgpt.com", true, Today.AddMinutes(90));
+        memory.Learn("Trip ideas", "chatgpt.com", false, Today.AddMinutes(95));
+        memory.Learn("New Tab", "", true, Today);
         var file = memory.TakeChanges(Today)!;
         Assert.Null(memory.TakeChanges(Today));
         Assert.DoesNotContain("Trip", Encoding.UTF8.GetString(file));
@@ -133,6 +134,8 @@ public class CoreTests
         Assert.Equal("chatgpt.com", again.Find("Trip ideas", Today));
         Assert.Equal("chatgpt.com", again.Find("(12) Trip ideas", Today));
         Assert.Equal("", again.Find("New Tab", Today));
+        Assert.Equal(Today.AddMinutes(90), again.LastUsed("Trip ideas")); // being open elsewhere is not use
+        Assert.Equal(System.DateTime.MinValue, again.LastUsed("New Tab"));
         again.Clear();
         Assert.Equal("", again.Find("Trip ideas", Today));
     }
@@ -141,8 +144,8 @@ public class CoreTests
     public void Sites_not_seen_for_a_month_are_forgotten()
     {
         var memory = new SiteMemory();
-        memory.Learn("Closed", "a.example", Today);
-        memory.Learn("Still open", "b.example", Today);
+        memory.Learn("Closed", "a.example", true, Today);
+        memory.Learn("Still open", "b.example", false, Today);
         memory.Find("Still open", Today.AddDays(20));
         var later = Reload(memory.TakeChanges(Today.AddDays(31))!);
         Assert.Equal(1, later.Count);

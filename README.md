@@ -10,6 +10,7 @@ File Explorer tab on Windows.
 ## Use
 
 Press **Alt+Q**. Chrome profiles, File Explorer and your apps each get a card with their tabs or windows.
+Chrome tabs are listed by last use; tabs you have not used since Everytab started watching come after, in tab bar order.
 Pick one with the mouse or arrow keys, or type to filter.
 
 | Key | Action |
@@ -34,7 +35,7 @@ Web pages themselves are never read. Profile names come from Chrome's local sett
 
 **Remember sites of visited tabs** (in the tray menu, on by default) lets "github" find a tab whose title does not
 mention GitHub. While you are on a Chrome tab, Everytab reads the site from the address bar and saves the site only, not
-the full address. The tab's title is saved as a hash: it cannot be read back, although someone with the file could check
+the full address. The time of the last visit is saved with it. The tab's title is saved as a hash: it cannot be read back, although someone with the file could check
 a guess. Sites not seen for 30 days are removed. Incognito and guest windows are never remembered. Turning the option off
 deletes the file.
 

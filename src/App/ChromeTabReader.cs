@@ -21,11 +21,16 @@ namespace Everytab
         private readonly Worker _worker = new Worker("Chrome tabs");
         private readonly Dictionary<long, List<SeenTab>> _remembered = new Dictionary<long, List<SeenTab>>(); // worker thread only
         private readonly Dictionary<long, Toolbar> _toolbars = new Dictionary<long, Toolbar>(); // worker thread only
+        private readonly Dictionary<long, Dictionary<string, DateTime>> _used = new Dictionary<long, Dictionary<string, DateTime>>(); // worker thread only
         private readonly SiteStore _sites;
+        private volatile List<SeenTab> _known = new List<SeenTab>();
         private DateTime _saved = DateTime.UtcNow;
         private int _pending;
 
         public ChromeTabReader(SiteStore sites) => _sites = sites;
+
+        /// <summary>Every tab as last read, without asking Chrome. Safe to call from any thread.</summary>
+        public List<SeenTab> Known => _known;
 
         /// <summary>The parts of a window's toolbar that tell which site is open, and whether we may remember it.</summary>
         private sealed class Toolbar
@@ -41,14 +46,14 @@ namespace Everytab
             return _worker.Run(() =>
             {
                 var clock = Stopwatch.StartNew();
-                int fresh = handles.Count(Read);
+                int fresh = handles.Count(h => Read(h, inUse: false));
                 foreach (var closed in _remembered.Keys.Concat(_toolbars.Keys).Where(h => !Native.IsWindow(new IntPtr(h))).ToList())
                 {
                     _remembered.Remove(closed);
                     _toolbars.Remove(closed);
+                    _used.Remove(closed);
                 }
-                var result = handles.Where(_remembered.ContainsKey).SelectMany(h => _remembered[h]).ToList();
-                foreach (var tab in result) tab.Site = _sites.Find(tab.Title);
+                var result = Publish();
                 int known = handles.Count(_remembered.ContainsKey);
                 Log.Write("Chrome windows: " + handles.Count + ", read: " + fresh + ", from memory: " + (known - fresh)
                     + ", tabs: " + result.Count + ", " + clock.ElapsedMilliseconds + " ms"
@@ -58,7 +63,7 @@ namespace Everytab
             });
         }
 
-        /// <summary>Updates what we know about one window, in the background.</summary>
+        /// <summary>Updates what we know about the window the user is in, or has just left.</summary>
         public void Remember(IntPtr window)
         {
             // If Chrome is slow to answer, skip rather than pile up requests.
@@ -66,11 +71,24 @@ namespace Everytab
             _worker.Run(() =>
             {
                 Interlocked.Exchange(ref _pending, 0);
-                bool read = Read(window.ToInt64());
+                bool read = Read(window.ToInt64(), inUse: true);
+                Publish();
                 SaveNowAndThen();
                 return read;
             });
         }
+
+        /// <summary>Makes copies, because others use them on their own threads.</summary>
+        private List<SeenTab> Publish() => _known = _remembered.Values.SelectMany(t => t).Select(t => new SeenTab
+        {
+            WindowHandle = t.WindowHandle,
+            Index = t.Index,
+            Title = t.Title,
+            IsActive = t.IsActive,
+            Site = _sites.Find(t.Title),
+            LastUsed = _used.TryGetValue(t.WindowHandle, out var used) && used.TryGetValue(SiteMemory.Clean(t.Title), out var time)
+                ? time : _sites.LastUsed(t.Title),
+        }).ToList();
 
         /// <summary>Call after bringing the window forward. True once the tab is confirmed as selected.</summary>
         public Task<bool> ActivateAsync(SeenTab tab) => _worker.Run(() =>
@@ -103,7 +121,7 @@ namespace Everytab
                 .OrderBy(t => Math.Abs(t.index - wanted.Index))
                 .FirstOrDefault()?.element;
 
-        private bool Read(long window)
+        private bool Read(long window, bool inUse)
         {
             try
             {
@@ -119,9 +137,15 @@ namespace Everytab
             }
             catch (Exception e) when (IsExpected(e)) { return false; }
 
+            if (inUse && _remembered[window].FirstOrDefault(t => t.IsActive) is SeenTab current)
+            {
+                // In memory only, so this is fine for incognito windows too.
+                if (!_used.TryGetValue(window, out var used)) _used[window] = used = new Dictionary<string, DateTime>();
+                used[SiteMemory.Clean(current.Title)] = DateTime.Now;
+            }
             if (_sites.Enabled)
             {
-                try { LearnSite(window); }
+                try { LearnSite(window, inUse); }
                 catch (Exception e) when (IsExpected(e)) { _toolbars.Remove(window); } // look for it afresh next time
             }
             return true;
@@ -132,7 +156,7 @@ namespace Everytab
             || e is System.Runtime.InteropServices.COMException || e is TimeoutException;
 
         /// <summary>Notes which site the tab in front is on. Only the site is kept, not the full address.</summary>
-        private void LearnSite(long window)
+        private void LearnSite(long window, bool inUse)
         {
             var handle = new IntPtr(window);
             var before = Native.Title(handle);
@@ -157,10 +181,10 @@ namespace Everytab
             if (Native.Title(handle) != before) return; // went to another tab or page in the meantime
 
             var title = before.Substring(0, before.Length - WindowInfo.ChromeSuffix.Length);
-            _sites.Learn(title, site);
+            _sites.Learn(title, site, inUse);
             // The tab bar can add a note to the title, such as that the tab is playing sound.
             var tab = _remembered[window].FirstOrDefault(t => t.IsActive);
-            if (tab != null && tab.Title != title && tab.Title.StartsWith(title, StringComparison.Ordinal)) _sites.Learn(tab.Title, site);
+            if (tab != null && tab.Title != title && tab.Title.StartsWith(title, StringComparison.Ordinal)) _sites.Learn(tab.Title, site, inUse);
         }
 
         private void SaveNowAndThen()

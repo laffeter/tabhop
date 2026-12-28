@@ -42,10 +42,12 @@ namespace Everytab
             }
         }
 
-        public void Learn(string title, string site)
+        public void Learn(string title, string site, bool inUse)
         {
-            lock (_gate) { if (_enabled) Memory.Learn(title, site, DateTime.Now); }
+            lock (_gate) { if (_enabled) Memory.Learn(title, site, inUse, DateTime.Now); }
         }
+
+        public DateTime LastUsed(string title) => _enabled ? Memory.LastUsed(title) : DateTime.MinValue;
 
         public string Find(string title) => _enabled ? Memory.Find(title, DateTime.Now) : "";
 

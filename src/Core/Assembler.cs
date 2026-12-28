@@ -35,7 +35,8 @@ namespace Everytab.Core
                 CardKey = "chrome:" + window.TaskbarId,
                 ExePath = window.ExePath,
             };
-            foreach (var tab in tabs)
+            // The tab in front, then the last used ones, then those we never saw in use as in the tab bar.
+            foreach (var tab in tabs.OrderByDescending(t => t.IsActive).ThenByDescending(t => t.LastUsed).ThenBy(t => t.Index))
             {
                 group.Items.Add(new Item
                 {

@@ -55,6 +55,7 @@ namespace Everytab
             _tree.ShowAll.Clear();
             ApplyTheme();
             _windows = WindowSource.List();
+            _chromeTabs = _reader.Known;
             long listed = clock.ElapsedMilliseconds;
             Query.Clear();
             Select(null); // start from the suggested row again
