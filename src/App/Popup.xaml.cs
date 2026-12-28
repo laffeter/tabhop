@@ -50,6 +50,7 @@ namespace Everytab
         public void ShowNow()
         {
             var clock = Stopwatch.StartNew();
+            var inFront = Native.GetForegroundWindow();
             _opening = false;
             _userMoved = false;
             _tree.ShowAll.Clear();
@@ -71,21 +72,21 @@ namespace Everytab
                 + " ms (windows " + listed + ", layout " + (prepared - listed) + ", drawing " + (clock.ElapsedMilliseconds - prepared) + ")")));
             // Show what we already know at once, then fill in the answers as they arrive.
             _ = RefreshExplorerAsync();
-            _ = RefreshChromeAsync();
+            _ = RefreshChromeAsync(inFront);
         }
 
         /// <summary>Reads the open Chrome windows once at startup, in case they are minimized later.</summary>
         public void LearnTabs()
         {
             _windows = WindowSource.List();
-            _ = RefreshChromeAsync();
+            _ = RefreshChromeAsync(Native.GetForegroundWindow());
         }
 
-        private async Task RefreshChromeAsync()
+        private async Task RefreshChromeAsync(IntPtr inFront)
         {
             try
             {
-                _chromeTabs = await _reader.ListAsync(_windows);
+                _chromeTabs = await _reader.ListAsync(_windows, inFront);
                 Rebuild(); // also when hidden: the next opening then has less to do
                 await Task.Run(new Action(ChromeProfiles.Refresh));
             }

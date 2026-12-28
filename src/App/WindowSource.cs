@@ -10,7 +10,7 @@ namespace Everytab
     internal static class WindowSource
     {
         private static readonly Dictionary<string, string> AppNames = new Dictionary<string, string>();
-        private static readonly uint OwnProcess = (uint)Process.GetCurrentProcess().Id;
+        public static readonly uint OwnProcess = (uint)Process.GetCurrentProcess().Id;
 
         public static List<WindowInfo> List()
         {

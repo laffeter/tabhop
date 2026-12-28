@@ -40,13 +40,15 @@ namespace Everytab
             public bool Trusted;
         }
 
-        public Task<List<SeenTab>> ListAsync(IEnumerable<WindowInfo> windows)
+        /// <param name="inFront">The window the user was in when asking, which counts as using its current tab.</param>
+        public Task<List<SeenTab>> ListAsync(IEnumerable<WindowInfo> windows, IntPtr inFront)
         {
+            long used = inFront.ToInt64();
             var handles = windows.Where(w => w.IsChromeBrowser).Select(w => w.Handle).ToList();
             return _worker.Run(() =>
             {
                 var clock = Stopwatch.StartNew();
-                int fresh = handles.Count(h => Read(h, inUse: false));
+                int fresh = handles.Count(h => Read(h, inUse: h == used));
                 foreach (var closed in _remembered.Keys.Concat(_toolbars.Keys).Where(h => !Native.IsWindow(new IntPtr(h))).ToList())
                 {
                     _remembered.Remove(closed);
@@ -56,7 +58,7 @@ namespace Everytab
                 var result = Publish();
                 int known = handles.Count(_remembered.ContainsKey);
                 Log.Write("Chrome windows: " + handles.Count + ", read: " + fresh + ", from memory: " + (known - fresh)
-                    + ", tabs: " + result.Count + ", " + clock.ElapsedMilliseconds + " ms"
+                    + ", tabs: " + result.Count + ", last use known: " + result.Count(t => t.LastUsed > DateTime.MinValue) + ", " + clock.ElapsedMilliseconds + " ms"
                     + (_sites.Enabled ? ", sites known: " + result.Count(t => t.Site.Length > 0) + ", windows trusted: " + _toolbars.Values.Count(t => t.Trusted) : ""));
                 SaveNowAndThen();
                 return result;

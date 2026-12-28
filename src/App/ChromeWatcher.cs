@@ -6,7 +6,7 @@ namespace Everytab
     /// <summary>
     /// Keeps the remembered tabs of Chrome windows up to date, so they are known when a window
     /// gets minimized. Windows tells us when another window comes to the front. While Chrome is
-    /// in front, its title is checked every two seconds; its tabs are only read if that changed.
+    /// in front, its title is checked every second; its tabs are only read if that changed.
     /// </summary>
     internal sealed class ChromeWatcher : IDisposable
     {
@@ -21,11 +21,12 @@ namespace Everytab
         public ChromeWatcher(ChromeTabReader reader)
         {
             _reader = reader;
-            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
+            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += (s, e) => CheckTitle();
             _callback = (hook, type, window, objectId, childId, thread, time) => OnForeground(window);
+            // Includes changes we cause ourselves: jumping to a Chrome tab from the pop-up is a visit too.
             _hook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
-                _callback, 0, 0, Native.WINEVENT_OUTOFCONTEXT | Native.WINEVENT_SKIPOWNPROCESS);
+                _callback, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
             if (_hook == IntPtr.Zero) Log.Write("Could not watch for window changes");
             OnForeground(Native.GetForegroundWindow());
         }
@@ -33,6 +34,8 @@ namespace Everytab
         private void OnForeground(IntPtr window)
         {
             if (window == _current) return;
+            Native.GetWindowThreadProcessId(window, out uint process);
+            if (process == WindowSource.OwnProcess) return; // our pop-up is only a stop on the way
             if (_current != IntPtr.Zero) _reader.Remember(_current); // last look before leaving
             _title = "";
             _current = WindowSource.IsChromeBrowser(window) ? window : IntPtr.Zero;
