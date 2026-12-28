@@ -58,7 +58,7 @@ namespace Everytab
                 (s, t) => app.Dispatcher.BeginInvoke(new Action(popup.ShowNow)), null, -1, false);
 
             using (new ChromeWatcher(reader))
-            using (var tray = new Forms.NotifyIcon { Icon = DrawIcon(), Text = "Everytab", Visible = true })
+            using (var tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "Everytab", Visible = true })
             {
                 tray.ContextMenuStrip = BuildMenu(app, popup, settings);
                 tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) popup.ShowNow(); };
@@ -112,17 +112,11 @@ namespace Everytab
             }
         }
 
-        private static Icon DrawIcon()
+        /// <summary>The logo at the size the tray wants, which depends on screen scaling.</summary>
+        private static Icon TrayIcon()
         {
-            using (var bitmap = new Bitmap(32, 32))
-            using (var g = Graphics.FromImage(bitmap))
-            {
-                g.FillRectangle(new SolidBrush(Color.FromArgb(0x2F, 0x6F, 0xDE)), 2, 9, 28, 20);
-                g.FillRectangle(new SolidBrush(Color.FromArgb(0x7F, 0xAE, 0xF5)), 2, 3, 12, 6);
-                g.FillRectangle(Brushes.White, 7, 15, 18, 3);
-                g.FillRectangle(Brushes.White, 7, 21, 12, 3);
-                return Icon.FromHandle(bitmap.GetHicon());
-            }
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("everytab.ico")!)
+                return new Icon(stream, Forms.SystemInformation.SmallIconSize);
         }
     }
 }

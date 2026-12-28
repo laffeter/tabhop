@@ -1,3 +1,5 @@
+<img src="assets/logo/logo.svg" width="96" alt="">
+
 # Everytab (working name)
 
 One shortcut to search and jump to every open window, Chrome tab (in every profile) and
