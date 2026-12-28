@@ -40,7 +40,8 @@ Right-click the tray icon to change the shortcut or start Tabhop with Windows.
 
 ## Privacy
 
-Tabhop makes no network requests. It reads tabs through UI Automation, the Windows interface screen readers use.
+Tabhop makes no network requests. It reads tabs through [UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32), the Windows interface
+screen readers use.
 
 To search by site, it saves the sites you visit (`github.com`, never the full address), hashed tab titles and when you
 last used them, on your computer for 30 days. Incognito windows are never saved. You can turn this off in the tray menu.
